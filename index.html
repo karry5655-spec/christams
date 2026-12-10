@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Merry Christmas 2026 · 3D 粒子圣诞树与互动贺卡</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;600&family=Noto+Serif+SC:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Fullscreen 3D WebGL Viewport -->
+    <div id="canvas-container" aria-label="3D 粒子圣诞树互动场景"></div>
+
+    <!-- Ambient Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Top Floating Header -->
+    <header class="hud-top hud-element">
+      <div class="brand">
+        <div class="brand-badge">2026 WINTER EDITION</div>
+        <h1 class="brand-title">MERRY CHRISTMAS</h1>
+        <p class="brand-sub">拖拽旋转 · 点击拍立得看回忆 · 点击树下礼盒拆贺卡</p>
+      </div>
+
+      <div class="top-controls">
+        <div class="theme-switcher" id="theme-switcher" title="切换配色主题"></div>
+        <button id="btn-music" class="icon-pill" type="button" title="圣诞音乐盒 (快捷键 M)">
+          <span class="pill-icon" id="music-icon">♫</span>
+          <span class="pill-label">音乐盒</span>
+        </button>
+        <button id="btn-cinema" class="icon-pill" type="button" title="纯净录屏模式 (快捷键 H)">
+          <span class="pill-icon">✦</span>
+          <span class="pill-label">纯净</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cinema Mode Exit Pill (only visible when HUD hidden) -->
+    <button id="btn-exit-cinema" class="exit-cinema-btn hidden" type="button">
+      ✦ 恢复控制栏
+    </button>
+
+    <!-- Focused Polaroid Caption Pill -->
+    <div id="photo-caption-pill" class="photo-caption-pill hidden">
+      <span id="photo-caption-text"></span>
+      <button id="btn-unfocus-photo" type="button">返回全景 ✕</button>
+    </div>
+
+    <!-- AI Gesture PiP Overlay -->
+    <aside id="gesture-pip" class="gesture-pip hidden hud-element">
+      <div class="gesture-pip-header">
+        <span class="gesture-dot"></span>
+        <span id="gesture-status">AI 手势识别</span>
+        <button id="btn-close-gesture" type="button" aria-label="关闭手势">✕</button>
+      </div>
+      <div class="gesture-video-wrap">
+        <video id="gesture-video" playsinline muted></video>
+        <canvas id="gesture-canvas" width="240" height="180"></canvas>
+      </div>
+      <div class="gesture-legend">
+        <span>✊ 聚合</span>
+        <span>🖐️ 星云</span>
+        <span>👌 照片</span>
+        <span>✌️ 贺卡</span>
+      </div>
+    </aside>
+
+    <!-- Bottom Floating Dock -->
+    <nav class="hud-bottom hud-element" aria-label="交互控制栏">
+      <div class="mode-group" role="tablist">
+        <button class="mode-btn active" data-mode="tree" type="button">
+          <span>🎄</span> 粒子树
+        </button>
+        <button class="mode-btn" data-mode="nebula" type="button">
+          <span>✨</span> 星云绽放
+        </button>
+        <button class="mode-btn" data-mode="ring" type="button">
+          <span>🖼️</span> 回忆画廊
+        </button>
+      </div>
+
+      <div class="dock-divider"></div>
+
+      <div class="action-group">
+        <label class="dock-btn" for="photo-upload-input" title="上传照片挂到3D圣诞树">
+          <span>📸</span> 挂照片
+          <input id="photo-upload-input" type="file" accept="image/*" multiple hidden />
+        </label>
+
+        <button id="btn-gesture" class="dock-btn" type="button" title="开启摄像头 AI 隔空手势控制">
+          <span>🖐️</span> AI手势
+        </button>
+
+        <button id="btn-open-card" class="dock-btn dock-btn-primary" type="button" title="拆启/定制圣诞贺卡 (快捷键 C)">
+          <span>💌</span> 圣诞贺卡
+        </button>
+      </div>
+    </nav>
+
+    <!-- Interactive Luxury Christmas Greeting Card Modal -->
+    <div id="card-overlay" class="card-overlay" aria-hidden="true">
+      <div class="card-modal-shell">
+        <!-- Stage 1: Sealed Wax-Seal Envelope -->
+        <div id="card-envelope-view" class="envelope-stage">
+          <div class="envelope-card">
+            <div class="envelope-flap"></div>
+            <div class="envelope-inner-border">
+              <div class="envelope-eyebrow">A WINTER LETTER · 2026</div>
+              <div id="envelope-to" class="envelope-to">To: 最珍贵的你</div>
+              <button id="wax-seal-btn" class="wax-seal-btn" type="button" aria-label="点击火漆印章拆开贺卡">
+                <span class="wax-seal-crest">✦</span>
+                <span class="wax-seal-ring"></span>
+              </button>
+              <div class="envelope-hint">轻触火漆印章 · 拆启专属贺卡</div>
+              <div id="envelope-from" class="envelope-from">From 一直惦记你的人</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 2: Opened Luxury 3D Tilt Greeting Card -->
+        <div id="card-opened-view" class="opened-stage hidden">
+          <div id="luxury-card-surface" class="luxury-card">
+            <div id="card-foil-glow" class="card-foil-glow"></div>
+            <div class="card-inner-frame">
+              <div class="card-corner tl"></div>
+              <div class="card-corner tr"></div>
+              <div class="card-corner bl"></div>
+              <div class="card-corner br"></div>
+
+              <div class="card-header-decor">
+                <span class="card-star-icon">✦</span>
+                <span class="card-year-tag">SEASON'S GREETINGS · 2026</span>
+                <span class="card-star-icon">✦</span>
+              </div>
+
+              <h2 class="card-main-heading">Merry Christmas</h2>
+              <div class="card-divider"></div>
+
+              <div id="card-display-to" class="card-to">Dear 最珍贵的你，</div>
+              <p id="card-display-message" class="card-message"></p>
+              <div id="card-display-from" class="card-from">— 一直惦记你的人</div>
+            </div>
+          </div>
+
+          <!-- Collapsible Live Customizer Drawer -->
+          <div id="card-edit-drawer" class="card-edit-drawer">
+            <div class="preset-row">
+              <span class="preset-title">2026 热门文案：</span>
+              <div id="blessing-presets" class="preset-chips"></div>
+            </div>
+            <div class="edit-grid">
+              <label class="edit-field">
+                <span>致 (To)</span>
+                <input id="input-card-to" type="text" maxlength="24" placeholder="收件人称呼" />
+              </label>
+              <label class="edit-field">
+                <span>落款 (From)</span>
+                <input id="input-card-from" type="text" maxlength="24" placeholder="你的署名" />
+              </label>
+            </div>
+            <label class="edit-field edit-field-full">
+              <span>节日祝福语</span>
+              <textarea id="input-card-message" rows="3" maxlength="160" placeholder="写下你的圣诞祝福..."></textarea>
+            </label>
+          </div>
+
+          <!-- Card Action Controls -->
+          <div class="card-actions">
+            <button id="btn-card-edit" class="card-action-btn" type="button">✏️ 定制祝福</button>
+            <button id="btn-card-share" class="card-action-btn" type="button">🔗 复制链接</button>
+            <button id="btn-card-export" class="card-action-btn card-action-gold" type="button">🖼️ 保存海报</button>
+            <button id="btn-card-close" class="card-action-btn card-action-ghost" type="button">✕ 返回</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
