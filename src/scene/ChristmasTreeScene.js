@@ -860,6 +860,22 @@ export class ChristmasTreeScene {
     return this.polaroidGallery.addUserPhoto(imgEl, caption);
   }
 
+  addBatchUserPhotos(items) {
+    return this.polaroidGallery.addBatchPhotos(items);
+  }
+
+  replaceAllUserPhotos(items) {
+    return this.polaroidGallery.replaceAllPhotos(items);
+  }
+
+  resetDefaultPhotos() {
+    return this.polaroidGallery.resetDefaultPhotos();
+  }
+
+  getPhotoCount() {
+    return this.polaroidGallery.getPhotoCount();
+  }
+
   replaceUserPhoto(index, imgEl, caption) {
     return this.polaroidGallery.replacePhoto(index, imgEl, caption);
   }

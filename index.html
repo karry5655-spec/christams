@@ -132,10 +132,32 @@
       <div class="dock-divider"></div>
 
       <div class="action-group">
-        <label class="dock-btn" for="photo-upload-input" title="上传照片挂到3D圣诞树">
-          <span>📸</span> 挂照片
-          <input id="photo-upload-input" type="file" accept="image/*" multiple hidden />
-        </label>
+        <div class="photo-manager-wrap">
+          <button id="btn-photo-manager" class="dock-btn" type="button" title="一键批量替换或添加多张照片">
+            <span>📸</span> 照片管理
+          </button>
+
+          <div id="photo-manager-panel" class="photo-manager-panel hidden" role="dialog" aria-label="批量照片管理">
+            <div class="music-panel-head">
+              <span class="music-panel-title">📸 3D 拍立得照片墙</span>
+              <button id="btn-close-photo-panel" type="button" aria-label="关闭照片管理">✕</button>
+            </div>
+            <div id="photo-count-status" class="photo-count-status">当前树上共有 8 张拍立得（最多 16 张）</div>
+            <div class="music-panel-actions">
+              <label class="music-opt-btn music-opt-gold" for="photo-batch-replace-input">
+                <span>🔄</span> 一键替换全部照片（多选）
+                <input id="photo-batch-replace-input" type="file" accept="image/*" multiple hidden />
+              </label>
+              <label class="music-opt-btn" for="photo-upload-input">
+                <span>➕</span> 一键批量添加照片（多选）
+                <input id="photo-upload-input" type="file" accept="image/*" multiple hidden />
+              </label>
+              <button id="btn-reset-photos" class="music-opt-btn" type="button">
+                <span>↩️</span> 恢复默认 8 张照片
+              </button>
+            </div>
+          </div>
+        </div>
 
         <button id="btn-gesture" class="dock-btn" type="button" title="开启摄像头 AI 隔空手势控制">
           <span>🖐️</span> AI手势

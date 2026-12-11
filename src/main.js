@@ -222,27 +222,103 @@ modeButtons.forEach((btn) => {
   btn.addEventListener('click', () => setSceneMode(btn.dataset.mode));
 });
 
-// 6. Custom Photo Upload -> Hang on 3D Polaroid Gallery
+// 6. Batch Photo Manager (One-Click Batch Replace All + Batch Add + Reset Default)
+const btnPhotoManager = document.getElementById('btn-photo-manager');
+const photoManagerPanel = document.getElementById('photo-manager-panel');
+const btnClosePhotoPanel = document.getElementById('btn-close-photo-panel');
+const photoCountStatus = document.getElementById('photo-count-status');
+const photoBatchReplaceInput = document.getElementById('photo-batch-replace-input');
 const photoInput = document.getElementById('photo-upload-input');
-photoInput.addEventListener('change', (e) => {
-  const files = Array.from(e.target.files || []);
-  if (!files.length) return;
+const btnResetPhotos = document.getElementById('btn-reset-photos');
 
-  files.forEach((file) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 12) || '专属圣诞回忆';
-        const addedCard = treeScene.addUserPhoto(img, cleanName);
-        updatePhotoPill(addedCard);
-        showToast(`📸 已将「${cleanName}」挂上圣诞树，并生成专属贺卡！`);
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+function syncPhotoCountUI() {
+  const count = treeScene.getPhotoCount();
+  photoCountStatus.textContent = `当前树上共有 ${count} 张拍立得（最多 16 张）`;
+}
+syncPhotoCountUI();
+
+btnPhotoManager.addEventListener('click', (e) => {
+  e.stopPropagation();
+  photoManagerPanel.classList.toggle('hidden');
+});
+
+btnClosePhotoPanel.addEventListener('click', () => {
+  photoManagerPanel.classList.add('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!photoManagerPanel.classList.contains('hidden') && !e.target.closest('.photo-manager-wrap')) {
+    photoManagerPanel.classList.add('hidden');
+  }
+});
+
+function loadImageFiles(fileList) {
+  const files = Array.from(fileList || []).slice(0, 16);
+  return Promise.all(
+    files.map(
+      (file) =>
+        new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const caption = file.name.replace(/\.[^.]+$/, '').slice(0, 12) || '专属圣诞回忆';
+              resolve({ imgElement: img, caption });
+            };
+            img.onerror = () => resolve(null);
+            img.src = ev.target.result;
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(file);
+        })
+    )
+  ).then((items) => items.filter(Boolean));
+}
+
+// One-click batch REPLACE ALL photos at once
+photoBatchReplaceInput.addEventListener('change', async (e) => {
+  const files = e.target.files;
+  if (!files || !files.length) return;
+  showToast(`正在批量生成 ${Math.min(files.length, 16)} 张 3D 拍立得...`);
+  const items = await loadImageFiles(files);
+  photoBatchReplaceInput.value = '';
+  if (!items.length) return;
+
+  treeScene.replaceAllUserPhotos(items);
+  updatePhotoPill(null);
+  syncPhotoCountUI();
+  photoManagerPanel.classList.add('hidden');
+  showToast(`🔄 已一键替换全部拍立得为你的 ${items.length} 张照片，并生成各自专属贺卡！`);
+});
+
+// One-click batch ADD multiple photos at once
+photoInput.addEventListener('change', async (e) => {
+  const files = e.target.files;
+  if (!files || !files.length) return;
+  showToast(`正在批量添加 ${Math.min(files.length, 16)} 张 3D 拍立得...`);
+  const items = await loadImageFiles(files);
   photoInput.value = '';
+  if (!items.length) return;
+
+  const added = treeScene.addBatchUserPhotos(items);
+  syncPhotoCountUI();
+  photoManagerPanel.classList.add('hidden');
+  if (added.length === 1) {
+    treeScene.polaroidGallery.focusCard(added[0].index, true);
+    updatePhotoPill(added[0]);
+    showToast(`📸 已将「${added[0].caption}」挂上圣诞树，并生成专属贺卡！`);
+  } else {
+    updatePhotoPill(null);
+    showToast(`➕ 已一键批量添加 ${added.length} 张照片（当前共 ${treeScene.getPhotoCount()} 张）！`);
+  }
+});
+
+btnResetPhotos.addEventListener('click', () => {
+  treeScene.resetDefaultPhotos();
+  updatePhotoPill(null);
+  syncPhotoCountUI();
+  photoManagerPanel.classList.add('hidden');
+  showToast('↩️ 已恢复默认 8 张冬日拍立得与专属贺卡');
 });
 
 // 6b. Replace Current Focused / Active Photo In-Place (works for both default & uploaded Polaroids!)

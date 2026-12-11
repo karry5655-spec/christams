@@ -491,8 +491,8 @@ export class PolaroidGallery {
     };
 
     const idx = this.cards.length;
-    if (this.cards.length >= 12) {
-      const replaceIdx = idx % DEFAULT_MEMORIES.length;
+    if (this.cards.length >= 16) {
+      const replaceIdx = idx % this.cards.length;
       const target = this.cards[replaceIdx];
       target.texture.dispose();
       target.texture = texture;
@@ -516,6 +516,113 @@ export class PolaroidGallery {
       this.focusCard(this.cards.length - 1, true);
       return this.cards[this.cards.length - 1];
     }
+  }
+
+  _clearAllCards() {
+    this.focusedIndex = -1;
+    this.hoveredIndex = -1;
+    this.cards.forEach((card) => {
+      if (card.texture) card.texture.dispose();
+      if (Array.isArray(card.mesh.material) && card.mesh.material[4]) {
+        card.mesh.material[4].dispose();
+      }
+      this.group.remove(card.mesh);
+    });
+    this.cards = [];
+  }
+
+  // One-click batch replace: replaces the entire Polaroid wall with all selected user photos!
+  replaceAllPhotos(items) {
+    if (!items || items.length === 0) return [];
+    const batch = items.slice(0, 16);
+    this._clearAllCards();
+
+    const now = new Date();
+    const dateStr = `DEC ${String(now.getDate()).padStart(2, '0')} · 2026`;
+
+    batch.forEach(({ imgElement, caption }, i) => {
+      const cleanCaption = caption || `圣诞回忆 ${i + 1}`;
+      const { texture, photoDataUrl } = createPolaroidAsset({
+        image: imgElement,
+        caption: cleanCaption,
+        date: dateStr
+      });
+      this._createCardMesh({
+        texture,
+        photoDataUrl,
+        caption: cleanCaption,
+        cardData: {
+          to: '最珍贵的你',
+          from: '你的专属圣诞老人',
+          message: `把这张「${cleanCaption}」挂在 2026 圣诞树上送给你。愿画面里的温暖永远定格，祝你圣诞快乐、万事胜意！`
+        },
+        index: i,
+        total: batch.length
+      });
+    });
+
+    this._recomputeLayouts();
+    return this.cards;
+  }
+
+  // One-click batch add: appends multiple user photos at once (up to 16 total on tree)
+  addBatchPhotos(items) {
+    if (!items || items.length === 0) return [];
+    const now = new Date();
+    const dateStr = `DEC ${String(now.getDate()).padStart(2, '0')} · 2026`;
+    const added = [];
+
+    items.forEach(({ imgElement, caption }, offset) => {
+      const cleanCaption = caption || `圣诞回忆 ${this.cards.length + 1}`;
+      const { texture, photoDataUrl } = createPolaroidAsset({
+        image: imgElement,
+        caption: cleanCaption,
+        date: dateStr
+      });
+      const defaultCardData = {
+        to: '最珍贵的你',
+        from: '你的专属圣诞老人',
+        message: `把这张「${cleanCaption}」挂在 2026 圣诞树上送给你。愿画面里的温暖永远定格，祝你圣诞快乐、万事胜意！`
+      };
+
+      if (this.cards.length >= 16) {
+        const replaceIdx = offset % this.cards.length;
+        const target = this.cards[replaceIdx];
+        if (target.texture) target.texture.dispose();
+        target.texture = texture;
+        target.photoDataUrl = photoDataUrl;
+        target.cardData = defaultCardData;
+        target.caption = cleanCaption;
+        target.mesh.userData.caption = cleanCaption;
+        target.mesh.material[4].map = texture;
+        target.mesh.material[4].needsUpdate = true;
+        added.push(target);
+      } else {
+        const idx = this.cards.length;
+        this._createCardMesh({
+          texture,
+          photoDataUrl,
+          caption: cleanCaption,
+          cardData: defaultCardData,
+          index: idx,
+          total: idx + 1
+        });
+        added.push(this.cards[this.cards.length - 1]);
+      }
+    });
+
+    this._recomputeLayouts();
+    return added;
+  }
+
+  resetDefaultPhotos() {
+    this._clearAllCards();
+    this._initDefaultMemories();
+    return this.cards;
+  }
+
+  getPhotoCount() {
+    return this.cards.length;
   }
 
   replacePhoto(index, imgElement, caption) {
