@@ -888,6 +888,14 @@ export class ChristmasTreeScene {
     return this.polaroidGallery.renamePhoto(index, newCaption);
   }
 
+  serializePhotos() {
+    return this.polaroidGallery.serializePhotos();
+  }
+
+  async restorePhotos(savedPhotos) {
+    return this.polaroidGallery.restorePhotos(savedPhotos);
+  }
+
   getFocusedPhoto() {
     return this.polaroidGallery.getFocusedCard();
   }

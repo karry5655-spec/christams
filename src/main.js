@@ -4,6 +4,13 @@ import { ChristmasTreeScene } from './scene/ChristmasTreeScene.js';
 import { MusicBox } from './audio/MusicBox.js';
 import { GestureController } from './gestures/GestureController.js';
 import { GreetingCardController, readSharedCardFromURL } from './card/GreetingCard.js';
+import {
+  saveProjectToDB,
+  loadProjectFromDB,
+  clearProjectFromDB,
+  downloadBackupFile,
+  parseBackupFile
+} from './storage/ProjectStore.js';
 
 // Toast Helper
 const toastEl = document.getElementById('toast');
@@ -50,6 +57,7 @@ function commitInlineRename() {
       activeFocusedPhoto = updated;
       photoCaptionText.textContent = `✦ ${updated.caption}`;
       greetingCard.updateActivePhotoAsset(updated);
+      scheduleAutoSave();
       showToast(`✏️ 已将拍立得改名为「${updated.caption}」`);
     }
   }
@@ -154,6 +162,7 @@ document.addEventListener('click', (e) => {
 
 musicVolumeEl.addEventListener('input', (e) => {
   musicBox.setVolume(e.target.value);
+  scheduleAutoSave();
 });
 
 async function handleMediaImport(file) {
@@ -162,6 +171,7 @@ async function handleMediaImport(file) {
     showToast('正在解析音轨，请稍候...');
     const info = await musicBox.loadFile(file);
     syncMusicUI();
+    scheduleAutoSave();
     showToast(
       info.isVideoSource
         ? `🎬 已从视频提取音频并开始律动播放：${file.name}`
@@ -195,6 +205,7 @@ btnExportWav.addEventListener('click', async () => {
 btnBuiltinMusic.addEventListener('click', async () => {
   await musicBox.switchToBuiltIn();
   syncMusicUI();
+  scheduleAutoSave();
   showToast('🔔 已切回内置圣诞八音盒');
 });
 
@@ -205,6 +216,10 @@ const greetingCard = new GreetingCardController({
   onToast: (msg) => showToast(msg),
   onSavePhotoCard: (photoIndex, data) => {
     treeScene.updatePhotoCardData(photoIndex, data);
+    scheduleAutoSave();
+  },
+  onMainCardChange: () => {
+    scheduleAutoSave();
   },
   onRenamePhoto: (photoIndex, newCaption) => {
     const updated = treeScene.renameUserPhoto(photoIndex, newCaption);
@@ -212,6 +227,7 @@ const greetingCard = new GreetingCardController({
       activeFocusedPhoto = updated;
       photoCaptionText.textContent = `✦ ${updated.caption}`;
     }
+    scheduleAutoSave();
   }
 });
 
@@ -238,6 +254,7 @@ function selectTheme(themeId, silent = false) {
   });
 
   if (!silent) {
+    scheduleAutoSave();
     showToast(`已切换主题：${THEMES[themeId].name} (${THEMES[themeId].subtitle})`);
   }
 }
@@ -339,6 +356,7 @@ photoBatchReplaceInput.addEventListener('change', async (e) => {
   treeScene.replaceAllUserPhotos(items);
   updatePhotoPill(null);
   syncPhotoCountUI();
+  scheduleAutoSave();
   photoManagerPanel.classList.add('hidden');
   showToast(`🔄 已一键替换全部拍立得为你的 ${items.length} 张照片，并生成各自专属贺卡！`);
 });
@@ -354,6 +372,7 @@ photoInput.addEventListener('change', async (e) => {
 
   const added = treeScene.addBatchUserPhotos(items);
   syncPhotoCountUI();
+  scheduleAutoSave();
   photoManagerPanel.classList.add('hidden');
   if (added.length === 1) {
     treeScene.polaroidGallery.focusCard(added[0].index, true);
@@ -369,6 +388,7 @@ btnResetPhotos.addEventListener('click', () => {
   treeScene.resetDefaultPhotos();
   updatePhotoPill(null);
   syncPhotoCountUI();
+  scheduleAutoSave();
   photoManagerPanel.classList.add('hidden');
   showToast('↩️ 已恢复默认 8 张冬日拍立得与专属贺卡');
 });
@@ -396,6 +416,7 @@ photoReplaceInput.addEventListener('change', (e) => {
       if (updatedCard) {
         updatePhotoPill(updatedCard);
         greetingCard.updateActivePhotoAsset(updatedCard);
+        scheduleAutoSave();
         showToast(`🔄 已将当前照片替换为「${updatedCard.caption}」！`);
       }
     };
@@ -566,6 +587,8 @@ window.addEventListener('keydown', (e) => {
     btnMusic.click();
   } else if (e.key === 'h' || e.key === 'H') {
     setCinemaMode(!document.body.classList.contains('cinema-mode'));
+  } else if (e.key === 's' || e.key === 'S') {
+    saveAllNow(true);
   } else if (e.key === 'Escape') {
     if (greetingCard.isOpen) greetingCard.close();
     else if (document.body.classList.contains('cinema-mode')) setCinemaMode(false);
@@ -579,18 +602,181 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// 10. Parse Incoming Shared Greeting Card URL if present
-const sharedState = readSharedCardFromURL();
-if (sharedState) {
-  greetingCard.setState(sharedState);
-  selectTheme(sharedState.theme, true);
-  setTimeout(() => {
-    showToast(`💌 你收到一张来自「${sharedState.from}」的专属圣诞贺卡`, 4500);
-    greetingCard.open({ startSealed: true });
-  }, 900);
-} else {
-  selectTheme('champagne', true);
-  setTimeout(() => {
-    showToast('✨ 欢迎来到 2026 3D 粒子圣诞树 · 按空格体验星云绽放', 4200);
-  }, 800);
+// 10. Local Persistence (IndexedDB Auto-Save + Manual Save + Portable .xmas.json Backup)
+const btnSaveMenu = document.getElementById('btn-save-menu');
+const savePanel = document.getElementById('save-panel');
+const btnCloseSavePanel = document.getElementById('btn-close-save-panel');
+const saveStatusText = document.getElementById('save-status-text');
+const btnSaveNow = document.getElementById('btn-save-now');
+const btnExportBackup = document.getElementById('btn-export-backup');
+const backupImportInput = document.getElementById('backup-import-input');
+const btnClearSave = document.getElementById('btn-clear-save');
+
+let autoSaveTimer = null;
+let isRestoring = false;
+
+function formatSaveTime(ts) {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
 }
+
+function buildProjectSnapshot() {
+  return {
+    savedAt: Date.now(),
+    themeId: currentThemeId,
+    mode: treeScene.mode,
+    mainCard: greetingCard.getMainState(),
+    photos: treeScene.serializePhotos(),
+    audio: musicBox.serializeAudio()
+  };
+}
+
+async function saveAllNow(showFeedback = false) {
+  if (isRestoring) return;
+  try {
+    const snapshot = buildProjectSnapshot();
+    await saveProjectToDB(snapshot);
+    saveStatusText.textContent = `已自动保存至本地 · ${formatSaveTime(snapshot.savedAt)}（共 ${snapshot.photos.length} 张照片）`;
+    if (showFeedback) {
+      showToast(`💾 保存成功！已将 ${snapshot.photos.length} 张照片、全部贺卡与音乐存至本地`);
+    }
+  } catch (err) {
+    if (showFeedback) {
+      showToast(`保存失败：${err?.message || '浏览器本地存储空间不足'}`, 4000);
+    }
+  }
+}
+
+function scheduleAutoSave() {
+  if (isRestoring) return;
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    saveAllNow(false);
+  }, 550);
+}
+
+btnSaveMenu.addEventListener('click', (e) => {
+  e.stopPropagation();
+  musicPanel.classList.add('hidden');
+  savePanel.classList.toggle('hidden');
+});
+
+btnCloseSavePanel.addEventListener('click', () => {
+  savePanel.classList.add('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!savePanel.classList.contains('hidden') && !e.target.closest('.save-control-wrap')) {
+    savePanel.classList.add('hidden');
+  }
+});
+
+btnSaveNow.addEventListener('click', async () => {
+  await saveAllNow(true);
+  savePanel.classList.add('hidden');
+});
+
+btnExportBackup.addEventListener('click', () => {
+  const snapshot = buildProjectSnapshot();
+  downloadBackupFile(snapshot);
+  savePanel.classList.add('hidden');
+  showToast('📦 已导出专属备份文件（.xmas.json），换电脑也能一键恢复！');
+});
+
+backupImportInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  backupImportInput.value = '';
+  if (!file) return;
+  try {
+    isRestoring = true;
+    const data = await parseBackupFile(file);
+    if (data.themeId) selectTheme(data.themeId, true);
+    if (data.mode) setSceneMode(data.mode, true);
+    if (data.mainCard) greetingCard.setState(data.mainCard);
+    if (data.photos) await treeScene.restorePhotos(data.photos);
+    updatePhotoPill(null);
+    syncPhotoCountUI();
+    isRestoring = false;
+    await saveAllNow(false);
+    savePanel.classList.add('hidden');
+    showToast(`📂 已成功恢复备份（${data.photos.length} 张照片与全部专属贺卡）！`);
+  } catch (err) {
+    isRestoring = false;
+    showToast(`备份恢复失败：${err?.message || '请确认是导出的 .xmas.json 文件'}`, 4200);
+  }
+});
+
+btnClearSave.addEventListener('click', async () => {
+  try {
+    isRestoring = true;
+    await clearProjectFromDB();
+    treeScene.resetDefaultPhotos();
+    await musicBox.switchToBuiltIn();
+    musicBox.setVolume(0.7);
+    musicVolumeEl.value = '0.7';
+    syncMusicUI();
+    selectTheme('champagne', true);
+    setSceneMode('tree', true);
+    updatePhotoPill(null);
+    syncPhotoCountUI();
+    saveStatusText.textContent = '已清空本地存档 · 当前为默认出厂配置';
+    isRestoring = false;
+    savePanel.classList.add('hidden');
+    showToast('🗑️ 已清空本地存档并恢复默认圣诞树');
+  } catch {
+    isRestoring = false;
+  }
+});
+
+// 11. Boot: Restore Local Saved Snapshot First, Then Apply Shared URL Params (if any)
+async function bootstrapApp() {
+  const sharedState = readSharedCardFromURL();
+  let restoredLocal = false;
+
+  try {
+    isRestoring = true;
+    const saved = await loadProjectFromDB();
+    if (saved) {
+      if (saved.themeId) selectTheme(saved.themeId, true);
+      if (saved.mode) setSceneMode(saved.mode, true);
+      if (saved.mainCard) greetingCard.setState(saved.mainCard);
+      if (saved.photos?.length) {
+        await treeScene.restorePhotos(saved.photos);
+        syncPhotoCountUI();
+      }
+      if (saved.audio) {
+        await musicBox.restoreAudio(saved.audio);
+        musicVolumeEl.value = String(musicBox.volume);
+        syncMusicUI();
+      }
+      if (saved.savedAt) {
+        saveStatusText.textContent = `已自动恢复上次存档 · ${formatSaveTime(saved.savedAt)}（共 ${treeScene.getPhotoCount()} 张照片）`;
+      }
+      restoredLocal = true;
+    }
+  } catch {
+    // Fallback gracefully if IndexedDB is restricted in private browsing
+  } finally {
+    isRestoring = false;
+  }
+
+  if (sharedState) {
+    greetingCard.setState(sharedState);
+    selectTheme(sharedState.theme, true);
+    setTimeout(() => {
+      showToast(`💌 你收到一张来自「${sharedState.from}」的专属圣诞贺卡`, 4500);
+      greetingCard.open({ startSealed: true });
+    }, 900);
+  } else if (restoredLocal) {
+    setTimeout(() => {
+      showToast(`💾 已自动恢复你保存的圣诞树（共 ${treeScene.getPhotoCount()} 张照片与专属贺卡）`, 4200);
+    }, 700);
+  } else {
+    selectTheme('champagne', true);
+    setTimeout(() => {
+      showToast('✨ 欢迎来到 2026 3D 粒子圣诞树 · 按空格体验星云绽放', 4200);
+    }, 800);
+  }
+}
+
+bootstrapApp();

@@ -270,6 +270,28 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
   ctx.restore();
 }
 
+function compressImageToDataUrl(imgElement, maxSide = 768) {
+  const w = imgElement.naturalWidth || imgElement.width || 512;
+  const h = imgElement.naturalHeight || imgElement.height || 512;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * scale));
+  const ch = Math.max(1, Math.round(h * scale));
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  c.getContext('2d').drawImage(imgElement, 0, 0, cw, ch);
+  return c.toDataURL('image/jpeg', 0.88);
+}
+
+function loadImageFromUrl(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 function createPolaroidAsset({ image = null, memory = null, caption = '2026 圣诞回忆', date = 'DEC 2026' }) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -656,6 +678,80 @@ export class PolaroidGallery {
     return this.cards.length;
   }
 
+  serializePhotos() {
+    return this.cards.map((card) => {
+      const memIdx = card.sourceMemory ? DEFAULT_MEMORIES.indexOf(card.sourceMemory) : -1;
+      let imageDataUrl = null;
+      if (card.sourceImage) {
+        if (!card._cachedSaveUrl) {
+          card._cachedSaveUrl = compressImageToDataUrl(card.sourceImage, 768);
+        }
+        imageDataUrl = card._cachedSaveUrl;
+      }
+      return {
+        caption: card.caption,
+        dateStr: card.dateStr || 'DEC 2026',
+        memoryIndex: memIdx,
+        imageDataUrl,
+        cardData: {
+          to: card.cardData.to,
+          from: card.cardData.from,
+          message: card.cardData.message
+        }
+      };
+    });
+  }
+
+  async restorePhotos(savedPhotos) {
+    if (!Array.isArray(savedPhotos) || savedPhotos.length === 0) return false;
+    const batch = savedPhotos.slice(0, 16);
+
+    // Preload all custom images in parallel before swapping scene meshes
+    const loadedImgs = await Promise.all(
+      batch.map((item) => (item.imageDataUrl ? loadImageFromUrl(item.imageDataUrl) : Promise.resolve(null)))
+    );
+
+    this._clearAllCards();
+
+    batch.forEach((item, i) => {
+      const img = loadedImgs[i];
+      const mem =
+        !img && item.memoryIndex >= 0 && item.memoryIndex < DEFAULT_MEMORIES.length
+          ? DEFAULT_MEMORIES[item.memoryIndex]
+          : !img
+            ? DEFAULT_MEMORIES[i % DEFAULT_MEMORIES.length]
+            : null;
+      const caption = (item.caption || mem?.caption || `圣诞回忆 ${i + 1}`).slice(0, 14);
+      const dateStr = item.dateStr || mem?.date || 'DEC 2026';
+
+      const { texture, photoDataUrl } = createPolaroidAsset({
+        image: img,
+        memory: mem,
+        caption,
+        date: dateStr
+      });
+
+      this._createCardMesh({
+        texture,
+        photoDataUrl,
+        caption,
+        dateStr,
+        sourceImage: img,
+        sourceMemory: mem,
+        cardData: item.cardData || mem?.card,
+        index: i,
+        total: batch.length
+      });
+
+      if (img && item.imageDataUrl) {
+        this.cards[this.cards.length - 1]._cachedSaveUrl = item.imageDataUrl;
+      }
+    });
+
+    this._recomputeLayouts();
+    return true;
+  }
+
   replacePhoto(index, imgElement, caption) {
     const target = this.getCard(index);
     if (!target) return null;
@@ -676,6 +772,7 @@ export class PolaroidGallery {
     target.photoDataUrl = photoDataUrl;
     target.sourceImage = imgElement;
     target.sourceMemory = null;
+    target._cachedSaveUrl = null;
     target.dateStr = dateStr;
     target.caption = nextCaption;
     target.mesh.userData.caption = nextCaption;

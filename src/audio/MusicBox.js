@@ -286,6 +286,41 @@ export class MusicBox {
     }
   }
 
+  serializeAudio() {
+    return {
+      mode: this.mode,
+      volume: this.volume,
+      fileName: this.currentFile?.name || null,
+      isVideoSource: this.isVideoSource,
+      blob: this.mode === 'custom' && this.currentFile ? this.currentFile : null
+    };
+  }
+
+  async restoreAudio(savedAudio) {
+    if (!savedAudio) return;
+    if (typeof savedAudio.volume === 'number') {
+      this.setVolume(savedAudio.volume);
+    }
+    if (savedAudio.mode === 'custom' && savedAudio.blob) {
+      if (this.currentObjectUrl) {
+        URL.revokeObjectURL(this.currentObjectUrl);
+      }
+      const fileName = savedAudio.fileName || '已保存的音乐';
+      // Keep original File or wrap Blob with name property
+      const restoredFile =
+        savedAudio.blob instanceof File
+          ? savedAudio.blob
+          : new File([savedAudio.blob], fileName, { type: savedAudio.blob.type || 'audio/mpeg' });
+      this.currentFile = restoredFile;
+      this.currentObjectUrl = URL.createObjectURL(restoredFile);
+      this.isVideoSource = Boolean(savedAudio.isVideoSource);
+      const cleanName = fileName.replace(/\.[^.]+$/, '');
+      this.trackName = this.isVideoSource ? `🎬 视频音轨 · ${cleanName}` : `🎵 ${cleanName}`;
+      this.mode = 'custom';
+      this.mediaEl.src = this.currentObjectUrl;
+    }
+  }
+
   async toggle() {
     if (this.isPlaying) {
       this.stop();

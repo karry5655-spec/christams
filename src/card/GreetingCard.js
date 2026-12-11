@@ -53,11 +53,12 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
 }
 
 export class GreetingCardController {
-  constructor({ overlayEl, getSnapshot, onToast, onSavePhotoCard, onRenamePhoto }) {
+  constructor({ overlayEl, getSnapshot, onToast, onSavePhotoCard, onMainCardChange, onRenamePhoto }) {
     this.overlayEl = overlayEl;
     this.getSnapshot = getSnapshot;
     this.onToast = onToast;
     this.onSavePhotoCard = onSavePhotoCard;
+    this.onMainCardChange = onMainCardChange;
     this.onRenamePhoto = onRenamePhoto;
     this._renameDebounce = null;
 
@@ -130,7 +131,12 @@ export class GreetingCardController {
       this.mainState.to = this.state.to;
       this.mainState.from = this.state.from;
       this.mainState.message = this.state.message;
+      this.onMainCardChange?.({ ...this.mainState });
     }
+  }
+
+  getMainState() {
+    return { ...this.mainState };
   }
 
   _renderPresets() {

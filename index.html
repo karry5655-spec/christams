@@ -73,6 +73,37 @@
             </div>
           </div>
         </div>
+
+        <div class="save-control-wrap">
+          <button id="btn-save-menu" class="icon-pill" type="button" title="保存与备份整棵圣诞树 (快捷键 S)">
+            <span class="pill-icon">💾</span>
+            <span class="pill-label">保存</span>
+          </button>
+
+          <div id="save-panel" class="music-panel hidden" role="dialog" aria-label="保存与备份面板">
+            <div class="music-panel-head">
+              <span class="music-panel-title">💾 保存与备份</span>
+              <button id="btn-close-save-panel" type="button" aria-label="关闭保存面板">✕</button>
+            </div>
+            <div id="save-status-text" class="save-status-text">自动保存已开启 · 修改后实时存至本地</div>
+            <div class="music-panel-actions">
+              <button id="btn-save-now" class="music-opt-btn music-opt-gold" type="button">
+                <span>💾</span> 立即保存到本地（含照片与音乐）
+              </button>
+              <button id="btn-export-backup" class="music-opt-btn" type="button">
+                <span>📦</span> 导出备份文件 (.xmas.json)
+              </button>
+              <label class="music-opt-btn" for="backup-import-input">
+                <span>📂</span> 导入备份文件恢复
+                <input id="backup-import-input" type="file" accept=".json,.xmas.json,application/json" hidden />
+              </label>
+              <button id="btn-clear-save" class="music-opt-btn save-opt-danger" type="button">
+                <span>🗑️</span> 清空存档并恢复默认
+              </button>
+            </div>
+          </div>
+        </div>
+
         <button id="btn-cinema" class="icon-pill" type="button" title="纯净录屏模式 (快捷键 H)">
           <span class="pill-icon">✦</span>
           <span class="pill-label">纯净</span>
