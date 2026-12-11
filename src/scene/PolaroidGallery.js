@@ -394,6 +394,9 @@ export class PolaroidGallery {
         texture,
         photoDataUrl,
         caption: memory.caption,
+        dateStr: memory.date,
+        sourceMemory: memory,
+        sourceImage: null,
         cardData: { ...memory.card },
         index,
         total: DEFAULT_MEMORIES.length
@@ -401,7 +404,17 @@ export class PolaroidGallery {
     });
   }
 
-  _createCardMesh({ texture, photoDataUrl, caption, cardData, index, total }) {
+  _createCardMesh({
+    texture,
+    photoDataUrl,
+    caption,
+    dateStr = 'DEC 2026',
+    sourceMemory = null,
+    sourceImage = null,
+    cardData,
+    index,
+    total
+  }) {
     const frontMat = new THREE.MeshStandardMaterial({
       map: texture,
       roughness: 0.42,
@@ -429,6 +442,9 @@ export class PolaroidGallery {
       mesh,
       index,
       caption,
+      dateStr,
+      sourceMemory,
+      sourceImage,
       texture,
       photoDataUrl,
       cardData: {
@@ -497,6 +513,9 @@ export class PolaroidGallery {
       target.texture.dispose();
       target.texture = texture;
       target.photoDataUrl = photoDataUrl;
+      target.sourceImage = imgElement;
+      target.sourceMemory = null;
+      target.dateStr = dateStr;
       target.cardData = defaultCardData;
       target.mesh.material[4].map = texture;
       target.mesh.material[4].needsUpdate = true;
@@ -509,6 +528,9 @@ export class PolaroidGallery {
         texture,
         photoDataUrl,
         caption,
+        dateStr,
+        sourceImage: imgElement,
+        sourceMemory: null,
         cardData: defaultCardData,
         index: idx,
         total: idx + 1
@@ -551,6 +573,9 @@ export class PolaroidGallery {
         texture,
         photoDataUrl,
         caption: cleanCaption,
+        dateStr,
+        sourceImage: imgElement,
+        sourceMemory: null,
         cardData: {
           to: '最珍贵的你',
           from: '你的专属圣诞老人',
@@ -591,6 +616,9 @@ export class PolaroidGallery {
         if (target.texture) target.texture.dispose();
         target.texture = texture;
         target.photoDataUrl = photoDataUrl;
+        target.sourceImage = imgElement;
+        target.sourceMemory = null;
+        target.dateStr = dateStr;
         target.cardData = defaultCardData;
         target.caption = cleanCaption;
         target.mesh.userData.caption = cleanCaption;
@@ -603,6 +631,9 @@ export class PolaroidGallery {
           texture,
           photoDataUrl,
           caption: cleanCaption,
+          dateStr,
+          sourceImage: imgElement,
+          sourceMemory: null,
           cardData: defaultCardData,
           index: idx,
           total: idx + 1
@@ -643,8 +674,37 @@ export class PolaroidGallery {
     }
     target.texture = texture;
     target.photoDataUrl = photoDataUrl;
+    target.sourceImage = imgElement;
+    target.sourceMemory = null;
+    target.dateStr = dateStr;
     target.caption = nextCaption;
     target.mesh.userData.caption = nextCaption;
+    target.mesh.material[4].map = texture;
+    target.mesh.material[4].needsUpdate = true;
+
+    return target;
+  }
+
+  renamePhoto(index, newCaption) {
+    const target = this.getCard(index);
+    if (!target) return null;
+
+    const cleanCaption = (newCaption || '').trim().slice(0, 14) || '专属圣诞回忆';
+    if (cleanCaption === target.caption) return target;
+
+    const { texture } = createPolaroidAsset({
+      image: target.sourceImage || null,
+      memory: target.sourceMemory || null,
+      caption: cleanCaption,
+      date: target.dateStr || 'DEC 2026'
+    });
+
+    if (target.texture) {
+      target.texture.dispose();
+    }
+    target.texture = texture;
+    target.caption = cleanCaption;
+    target.mesh.userData.caption = cleanCaption;
     target.mesh.material[4].map = texture;
     target.mesh.material[4].needsUpdate = true;
 

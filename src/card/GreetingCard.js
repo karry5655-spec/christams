@@ -53,11 +53,13 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
 }
 
 export class GreetingCardController {
-  constructor({ overlayEl, getSnapshot, onToast, onSavePhotoCard }) {
+  constructor({ overlayEl, getSnapshot, onToast, onSavePhotoCard, onRenamePhoto }) {
     this.overlayEl = overlayEl;
     this.getSnapshot = getSnapshot;
     this.onToast = onToast;
     this.onSavePhotoCard = onSavePhotoCard;
+    this.onRenamePhoto = onRenamePhoto;
+    this._renameDebounce = null;
 
     // Main Christmas card state (for gift box / default card)
     this.mainState = {
@@ -100,6 +102,8 @@ export class GreetingCardController {
     this.displayFrom = this.overlayEl.querySelector('#card-display-from');
 
     this.editDrawer = this.overlayEl.querySelector('#card-edit-drawer');
+    this.fieldPhotoCaption = this.overlayEl.querySelector('#field-photo-caption');
+    this.inputPhotoCaption = this.overlayEl.querySelector('#input-photo-caption');
     this.inputTo = this.overlayEl.querySelector('#input-card-to');
     this.inputFrom = this.overlayEl.querySelector('#input-card-from');
     this.inputMessage = this.overlayEl.querySelector('#input-card-message');
@@ -160,6 +164,19 @@ export class GreetingCardController {
       this.isEditing = !this.isEditing;
       this.editDrawer.classList.toggle('open', this.isEditing);
       this.btnToggleEdit.classList.toggle('active', this.isEditing);
+    });
+
+    this.inputPhotoCaption.addEventListener('input', (e) => {
+      if (!this.activePhoto) return;
+      const val = e.target.value.slice(0, 14);
+      this.activePhoto.caption = val.trim() || '专属圣诞回忆';
+      this._syncDisplayOnly();
+      if (this._renameDebounce) clearTimeout(this._renameDebounce);
+      this._renameDebounce = setTimeout(() => {
+        if (this.activePhoto) {
+          this.onRenamePhoto?.(this.activePhoto.index, this.activePhoto.caption);
+        }
+      }, 150);
     });
 
     this.inputTo.addEventListener('input', (e) => {
@@ -248,6 +265,12 @@ export class GreetingCardController {
     this.inputTo.value = this.state.to;
     this.inputFrom.value = this.state.from;
     this.inputMessage.value = this.state.message;
+    if (this.activePhoto) {
+      this.fieldPhotoCaption.classList.remove('hidden');
+      this.inputPhotoCaption.value = this.activePhoto.caption;
+    } else {
+      this.fieldPhotoCaption.classList.add('hidden');
+    }
     this._syncDisplayOnly();
     this.applyTheme(this.state.theme);
   }
@@ -286,6 +309,7 @@ export class GreetingCardController {
       caption: photoCard.caption,
       photoDataUrl: photoCard.photoDataUrl
     };
+    this.inputPhotoCaption.value = photoCard.caption;
     this._syncDisplayOnly();
   }
 

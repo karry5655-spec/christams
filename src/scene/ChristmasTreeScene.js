@@ -880,6 +880,10 @@ export class ChristmasTreeScene {
     return this.polaroidGallery.replacePhoto(index, imgEl, caption);
   }
 
+  renameUserPhoto(index, newCaption) {
+    return this.polaroidGallery.renamePhoto(index, newCaption);
+  }
+
   getFocusedPhoto() {
     return this.polaroidGallery.getFocusedCard();
   }

@@ -421,6 +421,25 @@ body.cinema-mode .hud-element {
   transform: translateY(-1px);
 }
 
+.photo-rename-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-rename-box input {
+  width: 138px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 210, 131, 0.55);
+  background: rgba(5, 8, 16, 0.85);
+  color: #fff8ea;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  outline: none;
+  user-select: text;
+}
+
 /* AI Spatial Hand Cursor Reticle */
 .gesture-cursor {
   position: fixed;
@@ -1020,7 +1039,7 @@ body.cinema-mode .hud-element {
 }
 
 .card-edit-drawer.open {
-  max-height: 360px;
+  max-height: 440px;
   opacity: 1;
   margin-top: 12px;
   padding: 14px 16px;

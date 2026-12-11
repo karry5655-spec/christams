@@ -17,15 +17,48 @@ function showToast(msg, duration = 3000) {
   }, duration);
 }
 
-// Photo caption pill helpers (now supports opening each photo's exclusive Greeting Card!)
+// Photo caption pill helpers (supports Rename, Replace, and Exclusive Greeting Card!)
 const photoCaptionPill = document.getElementById('photo-caption-pill');
 const photoCaptionText = document.getElementById('photo-caption-text');
+const photoRenameBox = document.getElementById('photo-rename-box');
+const photoRenameInput = document.getElementById('photo-rename-input');
+const btnPhotoRename = document.getElementById('btn-photo-rename');
+const btnConfirmRename = document.getElementById('btn-confirm-rename');
 const btnPhotoOpenCard = document.getElementById('btn-photo-open-card');
 const btnUnfocusPhoto = document.getElementById('btn-unfocus-photo');
 let activeFocusedPhoto = null;
 
+function setInlineRenameMode(editing) {
+  photoCaptionText.classList.toggle('hidden', editing);
+  btnPhotoRename.classList.toggle('hidden', editing);
+  photoRenameBox.classList.toggle('hidden', !editing);
+  if (editing && activeFocusedPhoto) {
+    photoRenameInput.value = activeFocusedPhoto.caption;
+    setTimeout(() => {
+      photoRenameInput.focus();
+      photoRenameInput.select();
+    }, 20);
+  }
+}
+
+function commitInlineRename() {
+  if (!activeFocusedPhoto) return;
+  const nextName = photoRenameInput.value.trim();
+  if (nextName) {
+    const updated = treeScene.renameUserPhoto(activeFocusedPhoto.index, nextName);
+    if (updated) {
+      activeFocusedPhoto = updated;
+      photoCaptionText.textContent = `✦ ${updated.caption}`;
+      greetingCard.updateActivePhotoAsset(updated);
+      showToast(`✏️ 已将拍立得改名为「${updated.caption}」`);
+    }
+  }
+  setInlineRenameMode(false);
+}
+
 function updatePhotoPill(photoCard) {
   activeFocusedPhoto = photoCard || null;
+  setInlineRenameMode(false);
   if (photoCard) {
     photoCaptionText.textContent = `✦ ${photoCard.caption}`;
     photoCaptionPill.classList.remove('hidden');
@@ -33,6 +66,18 @@ function updatePhotoPill(photoCard) {
     photoCaptionPill.classList.add('hidden');
   }
 }
+
+btnPhotoRename.addEventListener('click', () => setInlineRenameMode(true));
+btnConfirmRename.addEventListener('click', commitInlineRename);
+photoRenameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    commitInlineRename();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    setInlineRenameMode(false);
+  }
+});
 
 // 1. Initialize 3D Particle Christmas Tree Scene
 const container = document.getElementById('canvas-container');
@@ -160,6 +205,13 @@ const greetingCard = new GreetingCardController({
   onToast: (msg) => showToast(msg),
   onSavePhotoCard: (photoIndex, data) => {
     treeScene.updatePhotoCardData(photoIndex, data);
+  },
+  onRenamePhoto: (photoIndex, newCaption) => {
+    const updated = treeScene.renameUserPhoto(photoIndex, newCaption);
+    if (updated && activeFocusedPhoto && activeFocusedPhoto.index === photoIndex) {
+      activeFocusedPhoto = updated;
+      photoCaptionText.textContent = `✦ ${updated.caption}`;
+    }
   }
 });
 
