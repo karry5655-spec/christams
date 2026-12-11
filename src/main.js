@@ -245,6 +245,38 @@ photoInput.addEventListener('change', (e) => {
   photoInput.value = '';
 });
 
+// 6b. Replace Current Focused / Active Photo In-Place (works for both default & uploaded Polaroids!)
+const photoReplaceInput = document.getElementById('photo-replace-input');
+photoReplaceInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  const targetIdx =
+    greetingCard.activePhoto?.index ?? activeFocusedPhoto?.index ?? -1;
+  if (targetIdx < 0) {
+    showToast('请先点击或捏起一张拍立得照片，再进行替换');
+    photoReplaceInput.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 12) || '专属圣诞回忆';
+      const updatedCard = treeScene.replaceUserPhoto(targetIdx, img, cleanName);
+      if (updatedCard) {
+        updatePhotoPill(updatedCard);
+        greetingCard.updateActivePhotoAsset(updatedCard);
+        showToast(`🔄 已将当前照片替换为「${updatedCard.caption}」！`);
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  photoReplaceInput.value = '';
+});
+
 // 7. AI Webcam Hand Gesture Controller (Spatial Cursor Picking + Smooth Left/Right Orbit)
 const btnGesture = document.getElementById('btn-gesture');
 const gesturePip = document.getElementById('gesture-pip');

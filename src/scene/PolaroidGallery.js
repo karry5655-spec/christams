@@ -518,6 +518,32 @@ export class PolaroidGallery {
     }
   }
 
+  replacePhoto(index, imgElement, caption) {
+    const target = this.getCard(index);
+    if (!target) return null;
+
+    const now = new Date();
+    const dateStr = `DEC ${String(now.getDate()).padStart(2, '0')} · 2026`;
+    const nextCaption = caption || target.caption || '专属圣诞回忆';
+    const { texture, photoDataUrl } = createPolaroidAsset({
+      image: imgElement,
+      caption: nextCaption,
+      date: dateStr
+    });
+
+    if (target.texture) {
+      target.texture.dispose();
+    }
+    target.texture = texture;
+    target.photoDataUrl = photoDataUrl;
+    target.caption = nextCaption;
+    target.mesh.userData.caption = nextCaption;
+    target.mesh.material[4].map = texture;
+    target.mesh.material[4].needsUpdate = true;
+
+    return target;
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode !== 'ring' && this.focusedIndex >= 0) {

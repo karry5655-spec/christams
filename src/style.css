@@ -388,7 +388,11 @@ body.cinema-mode .hud-element {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
 }
 
-.photo-caption-pill button {
+.photo-caption-pill button,
+.photo-caption-pill .photo-replace-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: none;
   background: rgba(255, 255, 255, 0.12);
   color: var(--gold);
@@ -400,8 +404,9 @@ body.cinema-mode .hud-element {
   transition: all 0.2s ease;
 }
 
-.photo-caption-pill button:hover {
-  background: rgba(255, 255, 255, 0.2);
+.photo-caption-pill button:hover,
+.photo-caption-pill .photo-replace-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .photo-caption-pill .photo-card-cta {
@@ -768,6 +773,25 @@ body.cinema-mode .hud-element {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  flex: 1;
+}
+
+.card-photo-replace-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--card-accent-soft);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--card-accent);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.card-photo-replace-btn:hover {
+  background: var(--card-accent-soft);
+  border-color: var(--card-accent);
 }
 
 .card-photo-title {

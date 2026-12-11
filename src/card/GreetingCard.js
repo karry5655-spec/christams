@@ -279,6 +279,16 @@ export class GreetingCardController {
     this._showOverlay(startSealed);
   }
 
+  updateActivePhotoAsset(photoCard) {
+    if (!photoCard || !this.activePhoto || this.activePhoto.index !== photoCard.index) return;
+    this.activePhoto = {
+      index: photoCard.index,
+      caption: photoCard.caption,
+      photoDataUrl: photoCard.photoDataUrl
+    };
+    this._syncDisplayOnly();
+  }
+
   _showOverlay(startSealed) {
     this.isOpen = true;
     this.overlayEl.classList.add('visible');

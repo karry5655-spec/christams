@@ -85,12 +85,16 @@
       ✦ 恢复控制栏
     </button>
 
-    <!-- Focused Polaroid Caption Pill (with per-photo Greeting Card trigger!) -->
+    <!-- Focused Polaroid Caption Pill (with per-photo Greeting Card & Replace Photo triggers!) -->
     <div id="photo-caption-pill" class="photo-caption-pill hidden">
       <span id="photo-caption-text"></span>
+      <label class="photo-replace-btn" for="photo-replace-input" title="用本地图片替换当前这张拍立得">
+        🔄 替换照片
+      </label>
       <button id="btn-photo-open-card" class="photo-card-cta" type="button">💌 拆开这张贺卡</button>
       <button id="btn-unfocus-photo" type="button">返回全景 ✕</button>
     </div>
+    <input id="photo-replace-input" type="file" accept="image/*" hidden />
 
     <!-- AI Gesture PiP Overlay -->
     <aside id="gesture-pip" class="gesture-pip hidden hud-element">
@@ -187,8 +191,11 @@
                 <img id="card-photo-thumb" class="card-photo-thumb" alt="回忆照片" />
                 <div class="card-photo-meta">
                   <span id="card-photo-title" class="card-photo-title"></span>
-                  <span class="card-photo-sub">每张拍立得均可独立定制专属祝福</span>
+                  <span class="card-photo-sub">每张拍立得均可独立替换照片与祝福</span>
                 </div>
+                <label class="card-photo-replace-btn" for="photo-replace-input" title="替换这张照片">
+                  🔄 换图
+                </label>
               </div>
 
               <div id="card-display-to" class="card-to">Dear 最珍贵的你，</div>
