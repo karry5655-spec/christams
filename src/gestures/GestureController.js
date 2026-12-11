@@ -149,12 +149,27 @@ export class GestureController {
     return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
   }
 
-  _isPinchPose(lm) {
+  _getPinchState(lm) {
     const wrist = lm[0];
     const palmSize = Math.max(0.08, this._dist(wrist, lm[9]));
     const pinchRatio = this._dist(lm[4], lm[8]) / palmSize;
-    // Hysteresis prevents flicker near pinch threshold
-    return this.isPinching ? pinchRatio < 0.44 : pinchRatio < 0.34;
+
+    // Require at least middle or ring finger extended (OK / pinch pose) so a ✊ Fist NEVER misfires!
+    const middleExt = this._dist(lm[12], wrist) > this._dist(lm[10], wrist) * 1.12;
+    const ringExt = this._dist(lm[16], wrist) > this._dist(lm[14], wrist) * 1.12;
+    const pinkyExt = this._dist(lm[20], wrist) > this._dist(lm[18], wrist) * 1.12;
+    const okSupportFingers = middleExt || ringExt || pinkyExt;
+
+    if (!okSupportFingers) {
+      return { aiming: false, pinching: false };
+    }
+
+    // Strict pinch threshold (0.27 to trigger, 0.35 hysteresis to hold) — eliminates accidental misfires
+    const pinching = this.isPinching ? pinchRatio < 0.35 : pinchRatio < 0.27;
+    // Show aiming ring ONLY when user intentionally brings thumb & index close into 👌 pinch-ready pose
+    const aiming = pinching || pinchRatio < 0.48;
+
+    return { aiming, pinching };
   }
 
   _classifyMacroGesture(lm) {
@@ -224,13 +239,12 @@ export class GestureController {
         }
 
         const lm = result.landmarks[0];
-        const pinchNow = this._isPinchPose(lm);
+        const { aiming: pinchAiming, pinching: pinchNow } = this._getPinchState(lm);
         this._drawLandmarks(lm, pinchNow);
 
-        // 1. Aiming cursor from index-thumb midpoint (expanded slightly so full screen corners are easy to reach!)
+        // 1. Aiming cursor from index-thumb midpoint — ONLY visible when hand is in 👌 pinch/OK pose!
         const rawCurX = 1 - (lm[4].x + lm[8].x) * 0.5;
         const rawCurY = (lm[4].y + lm[8].y) * 0.5;
-        // Map comfortable camera zone [0.12..0.88] -> full screen [0..1]
         const mappedCurX = Math.max(0, Math.min(1, (rawCurX - 0.12) / 0.76));
         const mappedCurY = Math.max(0, Math.min(1, (rawCurY - 0.1) / 0.78));
 
@@ -241,18 +255,18 @@ export class GestureController {
           this.smoothedCursor.y += (mappedCurY - this.smoothedCursor.y) * 0.48;
         }
 
-        // Emit live spatial hand cursor (used for hovering & pinching the EXACT Polaroid!)
+        // Hide reticle completely during fist, open-palm rotation, peace, or idle hand!
         this.onCursor?.({
-          visible: true,
+          visible: pinchAiming,
           x: this.smoothedCursor.x,
           y: this.smoothedCursor.y,
           pinching: pinchNow
         });
 
-        // 2. Pinch edge-trigger: triggers immediately on closing thumb+index onto the hovered card!
+        // 2. Deliberate pinch trigger: requires 3 steady frames (~170ms) + 900ms cooldown
         if (pinchNow) {
           this.pinchFrames++;
-          if (!this.isPinching && this.pinchFrames >= 2 && now - this.lastPinchTriggerTime > 650) {
+          if (!this.isPinching && this.pinchFrames >= 3 && now - this.lastPinchTriggerTime > 900) {
             this.isPinching = true;
             this.lastPinchTriggerTime = now;
             this.onGesture?.('pinch', {
@@ -283,13 +297,11 @@ export class GestureController {
           this.prevSmoothedPalm.x = this.smoothedPalm.x;
           this.prevSmoothedPalm.y = this.smoothedPalm.y;
 
-          // Pause orbit spinning while pinching so card aiming stays rock-steady
-          if (!pinchNow) {
+          // Pause orbit spinning while aiming/pinching a card so targeting stays rock-steady
+          if (!pinchAiming) {
             const swipeVx = Math.abs(vx) > 0.018 ? vx * 3.8 : 0;
             const swipeVy = Math.abs(vy) > 0.025 ? vy * 1.45 : 0;
 
-            // Gentle edge-zone continuous spin: holding hand on left edge spins smoothly left;
-            // holding hand on right edge spins smoothly right — never runs out of space!
             let edgeVx = 0;
             if (this.smoothedPalm.x < 0.25) {
               edgeVx = -((0.25 - this.smoothedPalm.x) / 0.25) * 1.55;
@@ -304,7 +316,7 @@ export class GestureController {
         }
 
         // 4. Macro gestures (fist / palm / peace) when not pinching
-        if (!pinchNow) {
+        if (!pinchNow && !pinchAiming) {
           const macro = this._classifyMacroGesture(lm);
           if (macro && macro === this.lastGesture) {
             this.gestureStableCount++;

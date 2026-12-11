@@ -435,6 +435,8 @@ const gestureController = new GestureController({
   onCursor: ({ visible, x, y, pinching }) => {
     if (!visible || greetingCard.isOpen) {
       gestureCursorEl.classList.add('hidden');
+      gestureCursorLabel.classList.add('hidden');
+      treeScene.clearPhotoHover();
       return;
     }
     gestureCursorEl.classList.remove('hidden');

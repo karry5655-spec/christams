@@ -832,15 +832,19 @@ export class ChristmasTreeScene {
 
   highlightPhotoAtNormalized(normX, normY) {
     this._gestureNDC.set(normX * 2 - 1, -(normY * 2 - 1));
-    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.32);
+    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.21);
     this.polaroidGallery.setHovered(idx);
     return this.polaroidGallery.getCard(idx);
+  }
+
+  clearPhotoHover() {
+    this.polaroidGallery.setHovered(-1);
   }
 
   pinchPhotoAtNormalized(normX, normY) {
     this.lastHandInteractionTime = performance.now();
     this._gestureNDC.set(normX * 2 - 1, -(normY * 2 - 1));
-    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.36);
+    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.24);
 
     if (idx < 0) {
       return { action: 'none', card: null };
