@@ -17,14 +17,17 @@ function showToast(msg, duration = 3000) {
   }, duration);
 }
 
-// Photo caption pill helpers
+// Photo caption pill helpers (now supports opening each photo's exclusive Greeting Card!)
 const photoCaptionPill = document.getElementById('photo-caption-pill');
 const photoCaptionText = document.getElementById('photo-caption-text');
+const btnPhotoOpenCard = document.getElementById('btn-photo-open-card');
 const btnUnfocusPhoto = document.getElementById('btn-unfocus-photo');
+let activeFocusedPhoto = null;
 
-function updatePhotoPill(caption) {
-  if (caption) {
-    photoCaptionText.textContent = `✦ ${caption}`;
+function updatePhotoPill(photoCard) {
+  activeFocusedPhoto = photoCard || null;
+  if (photoCard) {
+    photoCaptionText.textContent = `✦ ${photoCard.caption}`;
     photoCaptionPill.classList.remove('hidden');
   } else {
     photoCaptionPill.classList.add('hidden');
@@ -35,10 +38,19 @@ function updatePhotoPill(caption) {
 const container = document.getElementById('canvas-container');
 const treeScene = new ChristmasTreeScene(container, {
   onGiftClick: () => {
-    greetingCard.open({ startSealed: !greetingCard.isUnsealed });
+    greetingCard.open({ startSealed: true });
   },
-  onPhotoSelect: (caption) => {
-    updatePhotoPill(caption);
+  onPhotoSelect: (photoCard) => {
+    updatePhotoPill(photoCard);
+  },
+  onPhotoCardOpen: (photoCard) => {
+    greetingCard.openForPhoto(photoCard, { startSealed: true });
+  }
+});
+
+btnPhotoOpenCard.addEventListener('click', () => {
+  if (activeFocusedPhoto) {
+    greetingCard.openForPhoto(activeFocusedPhoto, { startSealed: true });
   }
 });
 
@@ -141,15 +153,22 @@ btnBuiltinMusic.addEventListener('click', async () => {
   showToast('🔔 已切回内置圣诞八音盒');
 });
 
-// 3. Initialize Interactive Luxury Greeting Card
+// 3. Initialize Interactive Luxury Greeting Card (Main + Per-Photo Cards)
 const greetingCard = new GreetingCardController({
   overlayEl: document.getElementById('card-overlay'),
   getSnapshot: () => treeScene.captureSnapshot(),
-  onToast: (msg) => showToast(msg)
+  onToast: (msg) => showToast(msg),
+  onSavePhotoCard: (photoIndex, data) => {
+    treeScene.updatePhotoCardData(photoIndex, data);
+  }
 });
 
 document.getElementById('btn-open-card').addEventListener('click', () => {
-  greetingCard.open({ startSealed: !greetingCard.isUnsealed });
+  if (activeFocusedPhoto) {
+    greetingCard.openForPhoto(activeFocusedPhoto, { startSealed: true });
+  } else {
+    greetingCard.open({ startSealed: true });
+  }
 });
 
 // 4. Theme Switcher (Synchronizes 3D Tree + Greeting Card)
@@ -215,9 +234,9 @@ photoInput.addEventListener('change', (e) => {
       const img = new Image();
       img.onload = () => {
         const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 12) || '专属圣诞回忆';
-        treeScene.addUserPhoto(img, cleanName);
-        updatePhotoPill(cleanName);
-        showToast(`📸 已将「${cleanName}」挂上 3D 圣诞树拍立得墙！`);
+        const addedCard = treeScene.addUserPhoto(img, cleanName);
+        updatePhotoPill(addedCard);
+        showToast(`📸 已将「${cleanName}」挂上圣诞树，并生成专属贺卡！`);
       };
       img.src = ev.target.result;
     };
@@ -226,11 +245,13 @@ photoInput.addEventListener('change', (e) => {
   photoInput.value = '';
 });
 
-// 7. AI Webcam Hand Gesture Controller (MediaPipe on demand)
+// 7. AI Webcam Hand Gesture Controller (Spatial Cursor Picking + Smooth Left/Right Orbit)
 const btnGesture = document.getElementById('btn-gesture');
 const gesturePip = document.getElementById('gesture-pip');
 const gestureStatusEl = document.getElementById('gesture-status');
 const btnCloseGesture = document.getElementById('btn-close-gesture');
+const gestureCursorEl = document.getElementById('gesture-cursor');
+const gestureCursorLabel = document.getElementById('gesture-cursor-label');
 
 const gestureController = new GestureController({
   videoEl: document.getElementById('gesture-video'),
@@ -240,34 +261,92 @@ const gestureController = new GestureController({
     if (isError) {
       showToast(text, 4200);
       gesturePip.classList.add('hidden');
+      gestureCursorEl.classList.add('hidden');
       btnGesture.classList.remove('active');
       treeScene.setGestureActive(false);
     }
   },
   onHandPresence: (present) => {
     treeScene.setHandPresent(present);
+    if (!present) {
+      gestureCursorEl.classList.add('hidden');
+    }
+  },
+  onCursor: ({ visible, x, y, pinching }) => {
+    if (!visible || greetingCard.isOpen) {
+      gestureCursorEl.classList.add('hidden');
+      return;
+    }
+    gestureCursorEl.classList.remove('hidden');
+    gestureCursorEl.style.left = `${x * 100}%`;
+    gestureCursorEl.style.top = `${y * 100}%`;
+    gestureCursorEl.classList.toggle('pinching', pinching);
+
+    const hoveredCard = treeScene.highlightPhotoAtNormalized(x, y);
+    if (hoveredCard) {
+      gestureCursorEl.classList.add('hovering');
+      const isFocused = activeFocusedPhoto && activeFocusedPhoto.index === hoveredCard.index;
+      gestureCursorLabel.textContent = isFocused
+        ? `👌 再捏一次拆「${hoveredCard.caption}」贺卡`
+        : `👌 捏合查看「${hoveredCard.caption}」`;
+      gestureCursorLabel.classList.remove('hidden');
+    } else {
+      gestureCursorEl.classList.remove('hovering');
+      gestureCursorLabel.classList.add('hidden');
+    }
   },
   onMove: (vx, vy) => {
-    treeScene.setGestureOrbit(vx, vy);
+    if (!greetingCard.isOpen) {
+      treeScene.setGestureOrbit(vx, vy);
+    }
   },
-  onGesture: (gesture) => {
+  onGesture: (gesture, pos) => {
     if (gesture === 'fist') {
       greetingCard.close();
+      treeScene.clearPhotoFocus();
+      updatePhotoPill(null);
       setSceneMode('tree', true);
       showToast('✊ 识别到握拳 · 万千粒子聚合圣诞树');
     } else if (gesture === 'palm') {
-      greetingCard.close();
-      setSceneMode('nebula', true);
-      showToast('🖐️ 识别到张掌 · 圣诞树星云绽放');
+      if (greetingCard.isOpen) {
+        greetingCard.close();
+        showToast('🖐️ 识别到张掌 · 返回 3D 圣诞树');
+      } else if (activeFocusedPhoto) {
+        treeScene.clearPhotoFocus();
+        updatePhotoPill(null);
+        showToast('🖐️ 识别到张掌 · 放回拍立得卡片');
+      } else {
+        setSceneMode('nebula', true);
+        showToast('🖐️ 识别到张掌 · 圣诞树星云绽放');
+      }
     } else if (gesture === 'pinch') {
-      greetingCard.close();
-      setSceneMode('ring', true);
-      const caption = treeScene.cyclePhotoFocus();
-      updatePhotoPill(caption);
-      showToast(`👌 识别到捏合 · 聚焦回忆「${caption}」`);
+      if (greetingCard.isOpen) {
+        // Pinching while sealed envelope is open unseals it!
+        if (!greetingCard.unsealedKeys.has(greetingCard._currentKey())) {
+          greetingCard.unseal();
+          showToast('👌 捏合拆封 · 开启专属贺卡');
+        }
+        return;
+      }
+      const res = treeScene.pinchPhotoAtNormalized(pos?.x ?? 0.5, pos?.y ?? 0.5);
+      if (res.action === 'focus' && res.card) {
+        updatePhotoPill(res.card);
+        showToast(`👌 已捏起「${res.card.caption}」· 再捏一次或比耶拆专属贺卡`);
+      } else if (res.action === 'openCard' && res.card) {
+        greetingCard.openForPhoto(res.card, { startSealed: true });
+        showToast(`💌 正在拆启「${res.card.caption}」的专属贺卡`);
+      } else {
+        showToast('👌 请将金色手势光环对准任意一张拍立得再捏合');
+      }
     } else if (gesture === 'peace') {
-      greetingCard.toggle();
-      showToast('✌️ 识别到比耶 · 切换圣诞贺卡');
+      greetingCard.toggle(activeFocusedPhoto);
+      showToast(
+        greetingCard.isOpen
+          ? activeFocusedPhoto
+            ? `✌️ 拆启「${activeFocusedPhoto.caption}」专属贺卡`
+            : '✌️ 打开主圣诞贺卡'
+          : '✌️ 关闭圣诞贺卡'
+      );
     }
   }
 });
@@ -320,7 +399,7 @@ window.addEventListener('keydown', (e) => {
     const next = order[(order.indexOf(treeScene.mode) + 1) % order.length];
     setSceneMode(next);
   } else if (e.key === 'c' || e.key === 'C') {
-    greetingCard.toggle();
+    greetingCard.toggle(activeFocusedPhoto);
   } else if (e.key === 'm' || e.key === 'M') {
     btnMusic.click();
   } else if (e.key === 'h' || e.key === 'H') {

@@ -375,25 +375,104 @@ body.cinema-mode .hud-element {
   z-index: 15;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 16px;
+  gap: 10px;
+  padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(14, 18, 30, 0.78);
+  background: rgba(14, 18, 30, 0.84);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(245, 210, 131, 0.4);
+  border: 1px solid rgba(245, 210, 131, 0.45);
   font-family: var(--font-serif);
   font-size: 14px;
   color: #fff7e2;
+  white-space: nowrap;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
 }
 
 .photo-caption-pill button {
   border: none;
   background: rgba(255, 255, 255, 0.12);
   color: var(--gold);
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
+  font-family: var(--font-sans);
   font-size: 12px;
   cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.photo-caption-pill button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.photo-caption-pill .photo-card-cta {
+  background: linear-gradient(135deg, #f7db94, #d69c42);
+  color: #1c1306;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(245, 200, 102, 0.35);
+}
+
+.photo-caption-pill .photo-card-cta:hover {
+  background: linear-gradient(135deg, #ffe7aa, #e4ad54);
+  transform: translateY(-1px);
+}
+
+/* AI Spatial Hand Cursor Reticle */
+.gesture-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 35;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: left, top;
+}
+
+.gesture-cursor-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 210, 131, 0.85);
+  box-shadow: 0 0 16px rgba(245, 210, 131, 0.45), inset 0 0 10px rgba(245, 210, 131, 0.22);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.gesture-cursor-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff7dc;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 10px #ffe599;
+}
+
+.gesture-cursor.hovering .gesture-cursor-ring {
+  transform: scale(1.32);
+  border-color: #fff2be;
+  background: rgba(245, 210, 131, 0.14);
+}
+
+.gesture-cursor.pinching .gesture-cursor-ring {
+  transform: scale(0.72);
+  border-color: #ffe082;
+  background: rgba(255, 224, 130, 0.38);
+}
+
+.gesture-cursor-label {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(12, 16, 28, 0.86);
+  border: 1px solid rgba(245, 210, 131, 0.45);
+  color: #fff6dc;
+  font-size: 11.5px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 /* Gesture PiP Widget */
@@ -647,11 +726,63 @@ body.cinema-mode .hud-element {
 }
 
 .envelope-to {
-  margin-top: 16px;
+  margin-top: 14px;
   font-family: var(--font-serif);
   font-size: 24px;
   font-weight: 600;
   color: #fff8ea;
+}
+
+.envelope-photo-thumb {
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 14px;
+  border: 2px solid rgba(255, 245, 224, 0.75);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.card-photo-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--card-accent-soft);
+}
+
+.card-photo-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 248, 232, 0.7);
+  flex-shrink: 0;
+}
+
+.card-photo-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.card-photo-title {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--card-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-photo-sub {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .wax-seal-btn {

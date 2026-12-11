@@ -6,65 +6,104 @@ const DEFAULT_MEMORIES = [
     date: 'DEC 2026',
     palette: ['#0f2027', '#203a43', '#2c5364'],
     accent: '#ffe49e',
-    motif: 'snowCabin'
+    motif: 'snowCabin',
+    card: {
+      to: '一起看初雪的你',
+      from: '冬日守候者',
+      message: '2026 年的第一场雪落在了木屋与松枝间，愿往后每一个飘雪的冬夜，都有暖灯与温柔相伴，圣诞快乐！'
+    }
   },
   {
     caption: '星河与圣诞树',
     date: 'DEC 24',
     palette: ['#1a0b2e', '#3d155f', '#7a2c85'],
     accent: '#ffb3d1',
-    motif: 'starTree'
+    motif: 'starTree',
+    card: {
+      to: '闪闪发光的你',
+      from: '星光邮递员',
+      message: '我把整片银河揉碎点亮了这棵粒子圣诞树，愿你在新的一年里被星光偏爱，心之所向皆成现实。'
+    }
   },
   {
     caption: '暖冬热红酒',
     date: 'WINTER NIGHT',
     palette: ['#2b0f14', '#5c1a24', '#9e2a2b'],
     accent: '#ffd166',
-    motif: 'fireplace'
+    motif: 'fireplace',
+    card: {
+      to: '最暖心的老友',
+      from: '壁炉旁等你的人',
+      message: '窗外寒风凛冽，屋里肉桂与热红酒香气正浓。敬我们一起走过的 2026，祝你岁岁欢愉，常暖常安！'
+    }
   },
   {
     caption: '极光下的愿望',
     date: 'NORTH POLE',
     palette: ['#04151f', '#0a3a52', '#1d7874'],
     accent: '#72efdd',
-    motif: 'aurora'
+    motif: 'aurora',
+    card: {
+      to: '追光的梦想家',
+      from: '北极星信使',
+      message: '听说在极光下许下的心愿最容易实现，把这份跨越冰原的清澈祝愿送给你：愿你自由热烈，奔赴山海。'
+    }
   },
   {
     caption: '铃铛与礼盒',
     date: 'DEC 25',
     palette: ['#181c2e', '#2d3250', '#424769'],
     accent: '#f6b17a',
-    motif: 'giftNight'
+    motif: 'giftNight',
+    card: {
+      to: '收礼小幸运',
+      from: '你的圣诞老人',
+      message: '叮咚！你的 2026 惊喜礼盒已送达～拆开是满格好运、暴富密码与一整年的好心情，平安喜乐！'
+    }
   },
   {
     caption: '漫天烟火迎新年',
     date: 'HELLO 2027',
     palette: ['#120c24', '#26174a', '#482673'],
     accent: '#ffda79',
-    motif: 'fireworks'
+    motif: 'fireworks',
+    card: {
+      to: '并肩前行的伙伴',
+      from: '共赴新岁的人',
+      message: '圣诞的钟声紧接着跨年的烟火，愿旧岁所有遗憾皆为序章，2027 我们继续携手看遍璀璨人间！'
+    }
   },
   {
     caption: '麋鹿雪橇信使',
     date: 'MAGIC EVE',
     palette: ['#0b132b', '#1c2541', '#3a506b'],
     accent: '#a8dadc',
-    motif: 'moonSleigh'
+    motif: 'moonSleigh',
+    card: {
+      to: '童心未泯的你',
+      from: '雪夜麋鹿车队',
+      message: '平安夜的雪橇已经掠过月色，悄悄在你的枕边放满奇迹与甜梦。愿你永远保持热爱与好奇，圣诞快乐！'
+    }
   },
   {
     caption: '金色铃声常伴',
     date: 'MERRY XMAS',
     palette: ['#1b150e', '#3c2a1a', '#6b4726'],
     accent: '#ffe082',
-    motif: 'bells'
+    motif: 'bells',
+    card: {
+      to: '最珍贵的你',
+      from: '一直惦记你的人',
+      message: '金色铃声响起时，最想祝福的人就是你。愿健康、幸运与温柔如期而至，Merry Christmas 2026!'
+    }
   }
 ];
 
 function drawArtisticMotif(ctx, w, h, motif, accent) {
   ctx.save();
-  // Soft stars in sky
   for (let i = 0; i < 48; i++) {
-    const sx = ((i * 73) % 100) / 100 * w;
-    const sy = ((i * 37) % 62) / 100 * h;
+    const sx = (((i * 73) % 100) / 100) * w;
+    const sy = (((i * 37) % 62) / 100) * h;
     const sr = 0.8 + (i % 3) * 0.9;
     ctx.fillStyle = `rgba(255,255,255,${0.35 + (i % 5) * 0.13})`;
     ctx.beginPath();
@@ -73,7 +112,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
   }
 
   if (motif === 'snowCabin') {
-    // Glowing moon
     const mg = ctx.createRadialGradient(w * 0.76, h * 0.24, 5, w * 0.76, h * 0.24, 54);
     mg.addColorStop(0, '#fff9db');
     mg.addColorStop(0.4, 'rgba(255,235,170,0.45)');
@@ -82,7 +120,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.beginPath();
     ctx.arc(w * 0.76, h * 0.24, 54, 0, Math.PI * 2);
     ctx.fill();
-    // Snowy hills
     ctx.fillStyle = 'rgba(225, 240, 255, 0.88)';
     ctx.beginPath();
     ctx.moveTo(0, h * 0.78);
@@ -92,7 +129,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
-    // Cozy cabin
     ctx.fillStyle = '#3a261d';
     ctx.fillRect(w * 0.35, h * 0.57, w * 0.28, h * 0.19);
     ctx.fillStyle = '#f8f9fa';
@@ -102,14 +138,12 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.lineTo(w * 0.68, h * 0.58);
     ctx.closePath();
     ctx.fill();
-    // Warm lit window
     ctx.fillStyle = '#ffd166';
     ctx.shadowColor = '#ffb703';
     ctx.shadowBlur = 18;
     ctx.fillRect(w * 0.44, h * 0.63, w * 0.1, h * 0.08);
     ctx.shadowBlur = 0;
   } else if (motif === 'starTree') {
-    // Glowing mini particle tree
     for (let i = 0; i < 120; i++) {
       const t = i / 120;
       const y = h * (0.2 + t * 0.65);
@@ -122,7 +156,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    // Star top
     ctx.fillStyle = '#fff5c0';
     ctx.shadowColor = accent;
     ctx.shadowBlur = 22;
@@ -144,7 +177,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.bezierCurveTo(w * 0.62, h * 0.75, w * 0.32, h * 0.36, 0, h * 0.58);
     ctx.closePath();
     ctx.fill();
-    // Pine silhouettes
     ctx.fillStyle = '#071420';
     for (let i = 0; i < 6; i++) {
       const px = w * (0.08 + i * 0.17);
@@ -157,10 +189,9 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
       ctx.fill();
     }
   } else if (motif === 'fireplace') {
-    // Glowing bokeh lights & steaming mug silhouette
     for (let i = 0; i < 18; i++) {
-      const bx = ((i * 59) % 100) / 100 * w;
-      const by = ((i * 43) % 70) / 100 * h;
+      const bx = (((i * 59) % 100) / 100) * w;
+      const by = (((i * 43) % 70) / 100) * h;
       const br = 10 + (i % 4) * 9;
       ctx.fillStyle = `rgba(255, 209, 102, ${0.12 + (i % 3) * 0.08})`;
       ctx.beginPath();
@@ -176,7 +207,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.beginPath();
     ctx.arc(w * 0.63, h * 0.66, 20, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
-    // Steam swirls
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 3;
     for (let s = 0; s < 3; s++) {
@@ -205,7 +235,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
       }
     }
   } else {
-    // Festive radiant gift / bells / crescent moon glow
     const cg = ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, w * 0.42);
     cg.addColorStop(0, accent);
     cg.addColorStop(0.35, 'rgba(255,255,255,0.2)');
@@ -215,7 +244,6 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.arc(w * 0.5, h * 0.48, w * 0.42, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ribboned gift icon
     ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.strokeStyle = accent;
     ctx.lineWidth = 4;
@@ -231,11 +259,10 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
     ctx.stroke();
   }
 
-  // Falling snow dots
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   for (let i = 0; i < 24; i++) {
-    const fx = ((i * 89 + 17) % 100) / 100 * w;
-    const fy = ((i * 53 + 11) % 100) / 100 * h;
+    const fx = (((i * 89 + 17) % 100) / 100) * w;
+    const fy = (((i * 53 + 11) % 100) / 100) * h;
     ctx.beginPath();
     ctx.arc(fx, fy, 1.5 + (i % 3) * 0.8, 0, Math.PI * 2);
     ctx.fill();
@@ -243,28 +270,32 @@ function drawArtisticMotif(ctx, w, h, motif, accent) {
   ctx.restore();
 }
 
-function createPolaroidTexture({ image = null, memory = null, caption = '2026 圣诞回忆', date = 'DEC 2026' }) {
+function createPolaroidAsset({ image = null, memory = null, caption = '2026 圣诞回忆', date = 'DEC 2026' }) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 620;
   const ctx = canvas.getContext('2d');
 
-  // Cream polaroid frame with subtle warm paper tint
+  // Cream polaroid frame
   const paperGrad = ctx.createLinearGradient(0, 0, 512, 620);
   paperGrad.addColorStop(0, '#fffdf9');
   paperGrad.addColorStop(1, '#f4ede1');
   ctx.fillStyle = paperGrad;
   ctx.fillRect(0, 0, 512, 620);
 
-  // Subtle gold hairline border
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
   ctx.lineWidth = 4;
   ctx.strokeRect(8, 8, 496, 604);
 
-  // Photo viewport
   const pad = 28;
   const imgW = 512 - pad * 2;
   const imgH = 448;
+
+  // Also capture a clean inner-photo dataURL for displaying inside this photo's Greeting Card!
+  const thumbCanvas = document.createElement('canvas');
+  thumbCanvas.width = 360;
+  thumbCanvas.height = 360;
+  const tctx = thumbCanvas.getContext('2d');
 
   ctx.save();
   ctx.beginPath();
@@ -272,11 +303,15 @@ function createPolaroidTexture({ image = null, memory = null, caption = '2026 �
   ctx.clip();
 
   if (image) {
-    // Cover fit
     const scale = Math.max(imgW / image.width, imgH / image.height);
     const dw = image.width * scale;
     const dh = image.height * scale;
     ctx.drawImage(image, pad + (imgW - dw) / 2, pad + (imgH - dh) / 2, dw, dh);
+
+    const tScale = Math.max(360 / image.width, 360 / image.height);
+    const tdw = image.width * tScale;
+    const tdh = image.height * tScale;
+    tctx.drawImage(image, (360 - tdw) / 2, (360 - tdh) / 2, tdw, tdh);
   } else if (memory) {
     const bg = ctx.createLinearGradient(pad, pad, pad, pad + imgH);
     bg.addColorStop(0, memory.palette[0]);
@@ -286,15 +321,21 @@ function createPolaroidTexture({ image = null, memory = null, caption = '2026 �
     ctx.fillRect(pad, pad, imgW, imgH);
     ctx.translate(pad, pad);
     drawArtisticMotif(ctx, imgW, imgH, memory.motif, memory.accent);
+
+    const tbg = tctx.createLinearGradient(0, 0, 0, 360);
+    tbg.addColorStop(0, memory.palette[0]);
+    tbg.addColorStop(0.55, memory.palette[1]);
+    tbg.addColorStop(1, memory.palette[2]);
+    tctx.fillStyle = tbg;
+    tctx.fillRect(0, 0, 360, 360);
+    drawArtisticMotif(tctx, 360, 360, memory.motif, memory.accent);
   }
   ctx.restore();
 
-  // Inner subtle photo shadow border
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
   ctx.lineWidth = 2;
   ctx.strokeRect(pad, pad, imgW, imgH);
 
-  // Caption text
   ctx.fillStyle = '#2c2520';
   ctx.font = '600 28px "Noto Serif SC", "Songti SC", Georgia, serif';
   ctx.textAlign = 'center';
@@ -307,7 +348,9 @@ function createPolaroidTexture({ image = null, memory = null, caption = '2026 �
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return texture;
+
+  const photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.88);
+  return { texture, photoDataUrl };
 }
 
 export class PolaroidGallery {
@@ -315,6 +358,7 @@ export class PolaroidGallery {
     this.group = new THREE.Group();
     this.cards = [];
     this.focusedIndex = -1;
+    this.hoveredIndex = -1;
     this.mode = 'tree'; // 'tree' | 'nebula' | 'ring'
     this.cardGeometry = new THREE.BoxGeometry(1.48, 1.8, 0.035);
     this.backMaterial = new THREE.MeshStandardMaterial({
@@ -328,27 +372,42 @@ export class PolaroidGallery {
       metalness: 0.12
     });
 
+    this._projVec = new THREE.Vector3();
+    this._camDir = new THREE.Vector3();
+    this._focusAnchor = new THREE.Vector3();
+    this._lookMat = new THREE.Matrix4();
+    this._lookQ = new THREE.Quaternion();
+    this._targetEuler = new THREE.Euler();
+    this._targetQ = new THREE.Quaternion();
+
     this._initDefaultMemories();
   }
 
   _initDefaultMemories() {
     DEFAULT_MEMORIES.forEach((memory, index) => {
-      const texture = createPolaroidTexture({
+      const { texture, photoDataUrl } = createPolaroidAsset({
         memory,
         caption: memory.caption,
         date: memory.date
       });
-      this._createCardMesh(texture, memory.caption, index, DEFAULT_MEMORIES.length);
+      this._createCardMesh({
+        texture,
+        photoDataUrl,
+        caption: memory.caption,
+        cardData: { ...memory.card },
+        index,
+        total: DEFAULT_MEMORIES.length
+      });
     });
   }
 
-  _createCardMesh(texture, caption, index, total) {
+  _createCardMesh({ texture, photoDataUrl, caption, cardData, index, total }) {
     const frontMat = new THREE.MeshStandardMaterial({
       map: texture,
       roughness: 0.42,
       metalness: 0.04,
       emissive: new THREE.Color(0x111111),
-      emissiveIntensity: 0.25
+      emissiveIntensity: 0.22
     });
     const materials = [
       this.sideMaterial,
@@ -371,6 +430,14 @@ export class PolaroidGallery {
       index,
       caption,
       texture,
+      photoDataUrl,
+      cardData: {
+        to: cardData?.to || '最珍贵的你',
+        from: cardData?.from || '圣诞信使',
+        message:
+          cardData?.message ||
+          `这张名为「${caption}」的冬日回忆里，藏着我对你最真挚的 2026 圣诞祝福：愿星光长明，岁岁常安！`
+      },
       orbitAngle: (index / total) * Math.PI * 2,
       phaseOffset: index * 0.9,
       treePos: new THREE.Vector3(),
@@ -395,17 +462,14 @@ export class PolaroidGallery {
       const angle = frac * Math.PI * 2;
       card.orbitAngle = angle;
 
-      // Tree orbit positions (spiraling gently around the tree)
       const h = -2.2 + ((i % 4) / 3) * 6.4;
       const r = 4.6 + (1 - (h + 2.5) / 8.5) * 1.6;
       card.treePos.set(Math.cos(angle) * r, h, Math.sin(angle) * r);
 
-      // Nebula scattered positions
       const nr = 7.5 + (i % 3) * 2.4;
       const ny = -2.5 + ((i * 1.7) % 6.5);
       card.nebulaPos.set(Math.cos(angle * 1.4) * nr, ny, Math.sin(angle * 1.4) * nr);
 
-      // Gallery Ring positions (clean exhibition circle facing outward)
       const rr = 6.2;
       card.ringPos.set(Math.cos(angle) * rr, 1.4 + Math.sin(angle * 2) * 0.45, Math.sin(angle) * rr);
     });
@@ -414,28 +478,43 @@ export class PolaroidGallery {
   addUserPhoto(imgElement, caption = '专属圣诞回忆') {
     const now = new Date();
     const dateStr = `DEC ${String(now.getDate()).padStart(2, '0')} · 2026`;
-    const texture = createPolaroidTexture({
+    const { texture, photoDataUrl } = createPolaroidAsset({
       image: imgElement,
       caption,
       date: dateStr
     });
+
+    const defaultCardData = {
+      to: '最珍贵的你',
+      from: '你的专属圣诞老人',
+      message: `把这张「${caption}」挂在 2026 圣诞树上送给你。愿画面里的温暖永远定格，祝你圣诞快乐、万事胜意！`
+    };
+
     const idx = this.cards.length;
-    // Replace oldest default card if we already have >= 12 to keep orbit uncluttered
     if (this.cards.length >= 12) {
       const replaceIdx = idx % DEFAULT_MEMORIES.length;
       const target = this.cards[replaceIdx];
       target.texture.dispose();
       target.texture = texture;
+      target.photoDataUrl = photoDataUrl;
+      target.cardData = defaultCardData;
       target.mesh.material[4].map = texture;
       target.mesh.material[4].needsUpdate = true;
       target.caption = caption;
       target.mesh.userData.caption = caption;
-      this.focusCard(replaceIdx);
-      return replaceIdx;
+      this.focusCard(replaceIdx, true);
+      return target;
     } else {
-      this._createCardMesh(texture, caption, idx, idx + 1);
-      this.focusCard(this.cards.length - 1);
-      return this.cards.length - 1;
+      this._createCardMesh({
+        texture,
+        photoDataUrl,
+        caption,
+        cardData: defaultCardData,
+        index: idx,
+        total: idx + 1
+      });
+      this.focusCard(this.cards.length - 1, true);
+      return this.cards[this.cards.length - 1];
     }
   }
 
@@ -446,22 +525,74 @@ export class PolaroidGallery {
     }
   }
 
-  focusCard(index) {
-    if (index < 0 || index >= this.cards.length) {
-      this.focusedIndex = -1;
-      return;
-    }
-    this.focusedIndex = this.focusedIndex === index ? -1 : index;
+  setHovered(index) {
+    this.hoveredIndex = index;
   }
 
-  cycleFocus() {
-    if (this.cards.length === 0) return;
-    this.focusedIndex = (this.focusedIndex + 1) % this.cards.length;
-    return this.cards[this.focusedIndex].caption;
+  // Exact spatial picker: raycast first, then nearest visible front-of-camera card to NDC cursor!
+  pickCardAtNDC(ndc, camera, raycaster, maxScreenDist = 0.34) {
+    if (this.cards.length === 0) return -1;
+
+    // 1. Direct raycast hit on Polaroid 3D mesh (highest priority!)
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(this.getInteractiveMeshes(), false);
+    if (hits.length > 0) {
+      return hits[0].object.userData.index;
+    }
+
+    // 2. Magnetic screen-space nearest visible card (so pinching a moving floating card is effortless!)
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < this.cards.length; i++) {
+      const mesh = this.cards[i].mesh;
+      this._projVec.copy(mesh.position).project(camera);
+      // Skip cards behind camera
+      if (this._projVec.z < -1 || this._projVec.z > 1) continue;
+
+      const dist2D = Math.hypot(this._projVec.x - ndc.x, this._projVec.y - ndc.y);
+      if (dist2D <= maxScreenDist) {
+        // Favor cards both closer to the hand cursor AND closer to the front camera
+        const depthBias = (this._projVec.z + 1) * 0.08;
+        const score = dist2D + depthBias;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  focusCard(index, forceOpen = false) {
+    if (index < 0 || index >= this.cards.length) {
+      this.focusedIndex = -1;
+      return null;
+    }
+    if (!forceOpen && this.focusedIndex === index) {
+      this.focusedIndex = -1;
+      return null;
+    }
+    this.focusedIndex = index;
+    return this.cards[index];
   }
 
   clearFocus() {
     this.focusedIndex = -1;
+  }
+
+  getCard(index) {
+    return index >= 0 && index < this.cards.length ? this.cards[index] : null;
+  }
+
+  getFocusedCard() {
+    return this.getCard(this.focusedIndex);
+  }
+
+  updateCardBlessing(index, partial) {
+    const card = this.getCard(index);
+    if (!card) return;
+    card.cardData = { ...card.cardData, ...partial };
   }
 
   getInteractiveMeshes() {
@@ -469,27 +600,38 @@ export class PolaroidGallery {
   }
 
   update(time, dt, camera) {
-    const lerpSpeed = Math.min(1, dt * 4.5);
-    const orbitSpeed = this.mode === 'ring' ? 0.14 : 0.1;
+    const lerpSpeed = Math.min(1, dt * 4.8);
+    const orbitSpeed = this.mode === 'ring' ? 0.12 : 0.085;
 
-    // Camera front vector for focused card placement
-    const camDir = new THREE.Vector3();
-    camera.getWorldDirection(camDir);
-    const focusAnchor = camera.position.clone().add(camDir.multiplyScalar(5.8));
+    camera.getWorldDirection(this._camDir);
+    this._focusAnchor.copy(camera.position).addScaledVector(this._camDir, 5.8);
 
     this.cards.forEach((card, i) => {
       const isFocused = i === this.focusedIndex;
+      const isHovered = i === this.hoveredIndex && !isFocused;
+      const frontMat = card.mesh.material[4];
+
+      // Subtle warm golden hover glow so user clearly sees which card their hand aims at
+      if (isHovered) {
+        frontMat.emissive.setHex(0x6b4f1d);
+        frontMat.emissiveIntensity = 0.52;
+      } else if (isFocused) {
+        frontMat.emissive.setHex(0x1f1910);
+        frontMat.emissiveIntensity = 0.25;
+      } else {
+        frontMat.emissive.setHex(0x111111);
+        frontMat.emissiveIntensity = 0.2;
+      }
 
       if (isFocused) {
-        card.targetPos.copy(focusAnchor);
+        card.targetPos.copy(this._focusAnchor);
         card.targetScale.setScalar(1.65);
-        card.mesh.position.lerp(card.targetPos, Math.min(1, dt * 6.5));
-        card.mesh.scale.lerp(card.targetScale, Math.min(1, dt * 6.5));
-        // Face camera smoothly
-        const lookQ = new THREE.Quaternion();
-        const m = new THREE.Matrix4().lookAt(camera.position, card.mesh.position, camera.up);
-        lookQ.setFromRotationMatrix(m);
-        card.mesh.quaternion.slerp(lookQ, Math.min(1, dt * 7.5));
+        card.mesh.position.lerp(card.targetPos, Math.min(1, dt * 7.2));
+        card.mesh.scale.lerp(card.targetScale, Math.min(1, dt * 7.2));
+
+        this._lookMat.lookAt(camera.position, card.mesh.position, camera.up);
+        this._lookQ.setFromRotationMatrix(this._lookMat);
+        card.mesh.quaternion.slerp(this._lookQ, Math.min(1, dt * 8.0));
       } else {
         const base =
           this.mode === 'nebula'
@@ -498,7 +640,6 @@ export class PolaroidGallery {
               ? card.ringPos
               : card.treePos;
 
-        // Rotate base position slowly around Y axis
         const rotAngle = time * orbitSpeed;
         const cosA = Math.cos(rotAngle);
         const sinA = Math.sin(rotAngle);
@@ -507,21 +648,20 @@ export class PolaroidGallery {
         const bobY = Math.sin(time * 1.15 + card.phaseOffset) * 0.22;
 
         card.targetPos.set(rx, base.y + bobY, rz);
-        const targetSc = this.mode === 'ring' ? 1.18 : this.mode === 'nebula' ? 0.96 : 0.78;
-        card.targetScale.setScalar(targetSc);
+        const baseSc = this.mode === 'ring' ? 1.18 : this.mode === 'nebula' ? 0.96 : 0.78;
+        card.targetScale.setScalar(isHovered ? baseSc * 1.24 : baseSc);
 
         card.mesh.position.lerp(card.targetPos, lerpSpeed);
-        card.mesh.scale.lerp(card.targetScale, lerpSpeed);
+        card.mesh.scale.lerp(card.targetScale, Math.min(1, dt * 8.5));
 
-        // Gently face outward from Y axis with subtle artistic tilt
         const outwardAngle = Math.atan2(card.mesh.position.x, card.mesh.position.z);
-        const targetEuler = new THREE.Euler(
+        this._targetEuler.set(
           Math.sin(time * 0.7 + card.phaseOffset) * 0.08,
           outwardAngle,
           Math.cos(time * 0.6 + card.phaseOffset) * 0.06
         );
-        const targetQ = new THREE.Quaternion().setFromEuler(targetEuler);
-        card.mesh.quaternion.slerp(targetQ, lerpSpeed);
+        this._targetQ.setFromEuler(this._targetEuler);
+        card.mesh.quaternion.slerp(this._targetQ, lerpSpeed);
       }
     });
   }

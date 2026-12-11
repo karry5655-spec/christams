@@ -220,12 +220,14 @@ export class ChristmasTreeScene {
     this.gestureVelocity = { x: 0, y: 0 };
     this.targetGestureVelocity = { x: 0, y: 0 };
     this.lastGestureMoveTime = 0;
+    this.lastHandInteractionTime = 0;
 
     // Reusable scratch vectors (zero per-frame allocations)
     this._camDir = new THREE.Vector3();
     this._originCenter = new THREE.Vector3(0, 1.0, 0);
     this._orbitOffset = new THREE.Vector3();
     this._orbitSpherical = new THREE.Spherical();
+    this._gestureNDC = new THREE.Vector2();
 
     // Pointer interaction state
     this.raycaster = new THREE.Raycaster();
@@ -797,6 +799,7 @@ export class ChristmasTreeScene {
       this.handPresent = false;
       this.targetGestureVelocity.x = 0;
       this.targetGestureVelocity.y = 0;
+      this.polaroidGallery.setHovered(-1);
     }
     const maxPr = active ? 1.35 : 2;
     const pr = Math.min(window.devicePixelRatio, maxPr);
@@ -808,24 +811,65 @@ export class ChristmasTreeScene {
 
   setHandPresent(present) {
     this.handPresent = present;
+    this.lastHandInteractionTime = performance.now();
     if (!present) {
+      // Do NOT zero gestureVelocity here — let swipe inertia glide smoothly even if hand exits camera edge!
       this.targetGestureVelocity.x = 0;
       this.targetGestureVelocity.y = 0;
+      this.polaroidGallery.setHovered(-1);
     }
   }
 
   setGestureOrbit(vx, vy) {
     this.targetGestureVelocity.x = vx;
     this.targetGestureVelocity.y = vy;
-    this.lastGestureMoveTime = performance.now();
+    const now = performance.now();
+    this.lastGestureMoveTime = now;
+    if (Math.abs(vx) > 0.05 || Math.abs(vy) > 0.05) {
+      this.lastHandInteractionTime = now;
+    }
+  }
+
+  highlightPhotoAtNormalized(normX, normY) {
+    this._gestureNDC.set(normX * 2 - 1, -(normY * 2 - 1));
+    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.32);
+    this.polaroidGallery.setHovered(idx);
+    return this.polaroidGallery.getCard(idx);
+  }
+
+  pinchPhotoAtNormalized(normX, normY) {
+    this.lastHandInteractionTime = performance.now();
+    this._gestureNDC.set(normX * 2 - 1, -(normY * 2 - 1));
+    const idx = this.polaroidGallery.pickCardAtNDC(this._gestureNDC, this.camera, this.raycaster, 0.36);
+
+    if (idx < 0) {
+      return { action: 'none', card: null };
+    }
+
+    // If user pinches the ALREADY focused card, open that card's bespoke Greeting Card!
+    if (this.polaroidGallery.focusedIndex === idx) {
+      return { action: 'openCard', card: this.polaroidGallery.getCard(idx) };
+    }
+
+    // Focus the EXACT card the user aimed at and pinched!
+    const card = this.polaroidGallery.focusCard(idx, true);
+    return { action: 'focus', card };
   }
 
   addUserPhoto(imgEl, caption) {
     return this.polaroidGallery.addUserPhoto(imgEl, caption);
   }
 
-  cyclePhotoFocus() {
-    return this.polaroidGallery.cycleFocus();
+  getFocusedPhoto() {
+    return this.polaroidGallery.getFocusedCard();
+  }
+
+  getPhotoCard(index) {
+    return this.polaroidGallery.getCard(index);
+  }
+
+  updatePhotoCardData(index, partial) {
+    this.polaroidGallery.updateCardBlessing(index, partial);
   }
 
   clearPhotoFocus() {
@@ -864,9 +908,12 @@ export class ChristmasTreeScene {
 
       // Hover cursor check for Gift Box & Polaroids
       this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-      const targets = [...this.polaroidGallery.getInteractiveMeshes(), ...this.giftGroup.children];
-      const hits = this.raycaster.intersectObjects(targets, false);
-      dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      const cardHits = this.raycaster.intersectObjects(this.polaroidGallery.getInteractiveMeshes(), false);
+      const giftHits = this.raycaster.intersectObjects(this.giftGroup.children, false);
+      if (!this.handPresent) {
+        this.polaroidGallery.setHovered(cardHits.length > 0 ? cardHits[0].object.userData.index : -1);
+      }
+      dom.style.cursor = cardHits.length > 0 || giftHits.length > 0 ? 'pointer' : 'grab';
     });
 
     dom.addEventListener('pointerleave', () => {
@@ -904,10 +951,13 @@ export class ChristmasTreeScene {
       if (cardHits.length > 0) {
         const hitObj = cardHits[0].object;
         const idx = hitObj.userData.index;
-        this.polaroidGallery.focusCard(idx);
-        this.callbacks.onPhotoSelect?.(
-          this.polaroidGallery.focusedIndex >= 0 ? hitObj.userData.caption : null
-        );
+        // Clicking the already-focused Polaroid directly opens its dedicated Greeting Card!
+        if (this.polaroidGallery.focusedIndex === idx) {
+          this.callbacks.onPhotoCardOpen?.(this.polaroidGallery.getCard(idx));
+          return;
+        }
+        const focusedCard = this.polaroidGallery.focusCard(idx, true);
+        this.callbacks.onPhotoSelect?.(focusedCard);
         return;
       }
 
@@ -1022,21 +1072,23 @@ export class ChristmasTreeScene {
     // Polaroid gallery update
     this.polaroidGallery.update(t, dt, this.camera);
 
-    // Silky frame-rate-independent gesture camera orbit steering with inertia
-    const staleGesture = performance.now() - this.lastGestureMoveTime > 160;
+    // Silky symmetric gesture camera orbit steering with generous inertial glide
+    const nowMs = performance.now();
+    const staleGesture = nowMs - this.lastGestureMoveTime > 220;
     const tx = staleGesture ? 0 : this.targetGestureVelocity.x;
     const ty = staleGesture ? 0 : this.targetGestureVelocity.y;
 
-    const smoothK = 1 - Math.exp(-dt * (staleGesture ? 4.8 : 11.5));
+    // Fast pickup while swiping, silky long coast (2.8) when releasing so left/right flicks rotate cleanly
+    const smoothK = 1 - Math.exp(-dt * (staleGesture ? 2.8 : 13.0));
     this.gestureVelocity.x += (tx - this.gestureVelocity.x) * smoothK;
     this.gestureVelocity.y += (ty - this.gestureVelocity.y) * smoothK;
 
     if (Math.abs(this.gestureVelocity.x) > 0.001 || Math.abs(this.gestureVelocity.y) > 0.001) {
       this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
       this._orbitSpherical.setFromVector3(this._orbitOffset);
-      this._orbitSpherical.theta -= this.gestureVelocity.x * dt * 1.45;
+      this._orbitSpherical.theta -= this.gestureVelocity.x * dt * 1.85;
       this._orbitSpherical.phi = THREE.MathUtils.clamp(
-        this._orbitSpherical.phi + this.gestureVelocity.y * dt * 0.85,
+        this._orbitSpherical.phi + this.gestureVelocity.y * dt * 0.95,
         Math.PI * 0.22,
         Math.PI * 0.55
       );
@@ -1044,9 +1096,10 @@ export class ChristmasTreeScene {
       this.camera.position.copy(this.controls.target).add(this._orbitOffset);
     }
 
-    // Pause auto-rotate when a Polaroid is focused OR while user's hand is actively steering
+    // Keep auto-rotate paused for 2.5s after ANY hand gesture so autoRotate NEVER fights a left swipe!
+    const handCooldownActive = this.handPresent || nowMs - this.lastHandInteractionTime < 2500;
     this.controls.autoRotate =
-      this.autoRotate && this.polaroidGallery.focusedIndex < 0 && !this.handPresent;
+      this.autoRotate && this.polaroidGallery.focusedIndex < 0 && !handCooldownActive;
     this.controls.update();
 
     this.composer.render();

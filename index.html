@@ -18,6 +18,13 @@
     <!-- Ambient Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <!-- AI Spatial Hand Cursor Reticle (shows exact hovered Polaroid before pinching!) -->
+    <div id="gesture-cursor" class="gesture-cursor hidden" aria-hidden="true">
+      <div class="gesture-cursor-ring"></div>
+      <div class="gesture-cursor-dot"></div>
+      <div id="gesture-cursor-label" class="gesture-cursor-label hidden"></div>
+    </div>
+
     <!-- Top Floating Header -->
     <header class="hud-top hud-element">
       <div class="brand">
@@ -78,9 +85,10 @@
       ✦ 恢复控制栏
     </button>
 
-    <!-- Focused Polaroid Caption Pill -->
+    <!-- Focused Polaroid Caption Pill (with per-photo Greeting Card trigger!) -->
     <div id="photo-caption-pill" class="photo-caption-pill hidden">
       <span id="photo-caption-text"></span>
+      <button id="btn-photo-open-card" class="photo-card-cta" type="button">💌 拆开这张贺卡</button>
       <button id="btn-unfocus-photo" type="button">返回全景 ✕</button>
     </div>
 
@@ -98,8 +106,8 @@
       <div class="gesture-legend">
         <span>✊ 聚合</span>
         <span>🖐️ 星云</span>
-        <span>👌 照片</span>
-        <span>✌️ 贺卡</span>
+        <span>👌 捏选卡片</span>
+        <span>✌️ 拆贺卡</span>
       </div>
     </aside>
 
@@ -143,7 +151,8 @@
           <div class="envelope-card">
             <div class="envelope-flap"></div>
             <div class="envelope-inner-border">
-              <div class="envelope-eyebrow">A WINTER LETTER · 2026</div>
+              <div id="envelope-eyebrow" class="envelope-eyebrow">A WINTER LETTER · 2026</div>
+              <img id="envelope-photo-thumb" class="envelope-photo-thumb hidden" alt="专属照片预览" />
               <div id="envelope-to" class="envelope-to">To: 最珍贵的你</div>
               <button id="wax-seal-btn" class="wax-seal-btn" type="button" aria-label="点击火漆印章拆开贺卡">
                 <span class="wax-seal-crest">✦</span>
@@ -173,6 +182,14 @@
 
               <h2 class="card-main-heading">Merry Christmas</h2>
               <div class="card-divider"></div>
+
+              <div id="card-photo-banner" class="card-photo-banner hidden">
+                <img id="card-photo-thumb" class="card-photo-thumb" alt="回忆照片" />
+                <div class="card-photo-meta">
+                  <span id="card-photo-title" class="card-photo-title"></span>
+                  <span class="card-photo-sub">每张拍立得均可独立定制专属祝福</span>
+                </div>
+              </div>
 
               <div id="card-display-to" class="card-to">Dear 最珍贵的你，</div>
               <p id="card-display-message" class="card-message"></p>

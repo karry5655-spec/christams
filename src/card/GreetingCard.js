@@ -1,6 +1,5 @@
 import { THEMES, BLESSING_PRESETS } from '../themes.js';
 
-// UTF-8 safe URL share state helpers
 function encodeCardState(state) {
   const params = new URLSearchParams();
   if (state.to) params.set('to', state.to);
@@ -54,21 +53,26 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
 }
 
 export class GreetingCardController {
-  constructor({ overlayEl, getSnapshot, onToast, onThemeSync }) {
+  constructor({ overlayEl, getSnapshot, onToast, onSavePhotoCard }) {
     this.overlayEl = overlayEl;
     this.getSnapshot = getSnapshot;
     this.onToast = onToast;
-    this.onThemeSync = onThemeSync;
+    this.onSavePhotoCard = onSavePhotoCard;
 
-    this.state = {
+    // Main Christmas card state (for gift box / default card)
+    this.mainState = {
       to: BLESSING_PRESETS[0].to,
       from: BLESSING_PRESETS[0].from,
       message: BLESSING_PRESETS[0].message,
       theme: 'champagne'
     };
 
+    // Active state currently displayed (either mainState or a specific Polaroid photo's bespoke card)
+    this.state = { ...this.mainState };
+    this.activePhoto = null; // { index, caption, photoDataUrl } or null for main card
+
     this.isOpen = false;
-    this.isUnsealed = false;
+    this.unsealedKeys = new Set(); // track unsealed status per card ('main' or 'photo-0', etc.)
     this.isEditing = false;
 
     this._cacheElements();
@@ -81,11 +85,16 @@ export class GreetingCardController {
     this.envelopeView = this.overlayEl.querySelector('#card-envelope-view');
     this.openedView = this.overlayEl.querySelector('#card-opened-view');
     this.waxSealBtn = this.overlayEl.querySelector('#wax-seal-btn');
+    this.envelopeEyebrow = this.overlayEl.querySelector('#envelope-eyebrow');
     this.envelopeTo = this.overlayEl.querySelector('#envelope-to');
     this.envelopeFrom = this.overlayEl.querySelector('#envelope-from');
+    this.envelopePhotoThumb = this.overlayEl.querySelector('#envelope-photo-thumb');
 
     this.cardSurface = this.overlayEl.querySelector('#luxury-card-surface');
     this.foilGlow = this.overlayEl.querySelector('#card-foil-glow');
+    this.cardPhotoBanner = this.overlayEl.querySelector('#card-photo-banner');
+    this.cardPhotoThumb = this.overlayEl.querySelector('#card-photo-thumb');
+    this.cardPhotoTitle = this.overlayEl.querySelector('#card-photo-title');
     this.displayTo = this.overlayEl.querySelector('#card-display-to');
     this.displayMessage = this.overlayEl.querySelector('#card-display-message');
     this.displayFrom = this.overlayEl.querySelector('#card-display-from');
@@ -102,6 +111,24 @@ export class GreetingCardController {
     this.btnClose = this.overlayEl.querySelector('#btn-card-close');
   }
 
+  _currentKey() {
+    return this.activePhoto ? `photo-${this.activePhoto.index}` : 'main';
+  }
+
+  _persistActiveEdits() {
+    if (this.activePhoto) {
+      this.onSavePhotoCard?.(this.activePhoto.index, {
+        to: this.state.to,
+        from: this.state.from,
+        message: this.state.message
+      });
+    } else {
+      this.mainState.to = this.state.to;
+      this.mainState.from = this.state.from;
+      this.mainState.message = this.state.message;
+    }
+  }
+
   _renderPresets() {
     this.presetsContainer.innerHTML = '';
     BLESSING_PRESETS.forEach((preset) => {
@@ -113,6 +140,7 @@ export class GreetingCardController {
         this.state.to = preset.to;
         this.state.from = preset.from;
         this.state.message = preset.message;
+        this._persistActiveEdits();
         this._syncUI();
         this.onToast?.(`已套用「${preset.label}」祝福模板`);
       });
@@ -121,16 +149,11 @@ export class GreetingCardController {
   }
 
   _bindEvents() {
-    this.waxSealBtn.addEventListener('click', () => {
-      this.unseal();
-    });
-
+    this.waxSealBtn.addEventListener('click', () => this.unseal());
     this.btnClose.addEventListener('click', () => this.close());
 
     this.overlayEl.addEventListener('click', (e) => {
-      if (e.target === this.overlayEl) {
-        this.close();
-      }
+      if (e.target === this.overlayEl) this.close();
     });
 
     this.btnToggleEdit.addEventListener('click', () => {
@@ -141,23 +164,25 @@ export class GreetingCardController {
 
     this.inputTo.addEventListener('input', (e) => {
       this.state.to = e.target.value;
+      this._persistActiveEdits();
       this._syncDisplayOnly();
     });
 
     this.inputFrom.addEventListener('input', (e) => {
       this.state.from = e.target.value;
+      this._persistActiveEdits();
       this._syncDisplayOnly();
     });
 
     this.inputMessage.addEventListener('input', (e) => {
       this.state.message = e.target.value;
+      this._persistActiveEdits();
       this._syncDisplayOnly();
     });
 
     this.btnCopyShare.addEventListener('click', () => this.copyShareLink());
     this.btnExportPng.addEventListener('click', () => this.exportPosterPng());
 
-    // 3D holographic tilt & foil shimmer on mouse move
     this.cardSurface.addEventListener('pointermove', (e) => {
       const rect = this.cardSurface.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width;
@@ -170,17 +195,22 @@ export class GreetingCardController {
 
     this.cardSurface.addEventListener('pointerleave', () => {
       this.cardSurface.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
-      this.foilGlow.style.background = 'radial-gradient(circle at 50% 0%, rgba(255, 245, 210, 0.12), transparent 60%)';
+      this.foilGlow.style.background =
+        'radial-gradient(circle at 50% 0%, rgba(255, 245, 210, 0.12), transparent 60%)';
     });
   }
 
   setState(partial) {
-    this.state = { ...this.state, ...partial };
-    this._syncUI();
+    this.mainState = { ...this.mainState, ...partial };
+    if (!this.activePhoto) {
+      this.state = { ...this.mainState };
+      this._syncUI();
+    }
   }
 
   applyTheme(themeId) {
     const theme = THEMES[themeId] || THEMES.champagne;
+    this.mainState.theme = theme.id;
     this.state.theme = theme.id;
     this.overlayEl.style.setProperty('--card-accent', theme.cardAccent);
     this.overlayEl.style.setProperty('--card-accent-soft', theme.cardAccentSoft);
@@ -198,6 +228,20 @@ export class GreetingCardController {
     this.displayTo.textContent = `Dear ${toVal}，`;
     this.displayMessage.textContent = msgVal;
     this.displayFrom.textContent = `— ${fromVal}`;
+
+    if (this.activePhoto) {
+      this.envelopeEyebrow.textContent = `MEMORY CARD · ${this.activePhoto.caption}`;
+      this.envelopePhotoThumb.src = this.activePhoto.photoDataUrl;
+      this.envelopePhotoThumb.classList.remove('hidden');
+
+      this.cardPhotoThumb.src = this.activePhoto.photoDataUrl;
+      this.cardPhotoTitle.textContent = `专属照片贺卡 · ${this.activePhoto.caption}`;
+      this.cardPhotoBanner.classList.remove('hidden');
+    } else {
+      this.envelopeEyebrow.textContent = 'A WINTER LETTER · 2026';
+      this.envelopePhotoThumb.classList.add('hidden');
+      this.cardPhotoBanner.classList.add('hidden');
+    }
   }
 
   _syncUI() {
@@ -209,30 +253,61 @@ export class GreetingCardController {
   }
 
   open({ startSealed = true } = {}) {
+    this.activePhoto = null;
+    this.state = { ...this.mainState };
+    this._syncUI();
+    this._showOverlay(startSealed);
+  }
+
+  openForPhoto(photoCard, { startSealed = true } = {}) {
+    if (!photoCard) {
+      this.open({ startSealed });
+      return;
+    }
+    this.activePhoto = {
+      index: photoCard.index,
+      caption: photoCard.caption,
+      photoDataUrl: photoCard.photoDataUrl
+    };
+    this.state = {
+      to: photoCard.cardData.to,
+      from: photoCard.cardData.from,
+      message: photoCard.cardData.message,
+      theme: this.mainState.theme
+    };
+    this._syncUI();
+    this._showOverlay(startSealed);
+  }
+
+  _showOverlay(startSealed) {
     this.isOpen = true;
     this.overlayEl.classList.add('visible');
     this.overlayEl.setAttribute('aria-hidden', 'false');
 
-    if (startSealed && !this.isUnsealed) {
+    const key = this._currentKey();
+    const alreadyUnsealed = this.unsealedKeys.has(key);
+
+    if (startSealed && !alreadyUnsealed) {
       this.envelopeView.classList.remove('hidden');
       this.openedView.classList.add('hidden');
     } else {
-      this.isUnsealed = true;
+      this.unsealedKeys.add(key);
       this.envelopeView.classList.add('hidden');
       this.openedView.classList.remove('hidden');
     }
   }
 
   unseal() {
+    const key = this._currentKey();
     this.envelopeView.classList.add('unsealing');
     setTimeout(() => {
-      this.isUnsealed = true;
+      this.unsealedKeys.add(key);
       this.envelopeView.classList.add('hidden');
       this.envelopeView.classList.remove('unsealing');
       this.openedView.classList.remove('hidden');
       this.openedView.classList.add('reveal-anim');
       setTimeout(() => this.openedView.classList.remove('reveal-anim'), 700);
-    }, 360);
+    }, 340);
   }
 
   close() {
@@ -241,9 +316,14 @@ export class GreetingCardController {
     this.overlayEl.setAttribute('aria-hidden', 'true');
   }
 
-  toggle() {
-    if (this.isOpen) this.close();
-    else this.open({ startSealed: !this.isUnsealed });
+  toggle(focusedPhotoCard = null) {
+    if (this.isOpen) {
+      this.close();
+    } else if (focusedPhotoCard) {
+      this.openForPhoto(focusedPhotoCard, { startSealed: true });
+    } else {
+      this.open({ startSealed: true });
+    }
   }
 
   async copyShareLink() {
@@ -270,14 +350,13 @@ export class GreetingCardController {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // Luxury night background gradient
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, theme.bgTop);
     bg.addColorStop(1, theme.bgBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Draw live 3D Christmas Tree snapshot into upper showcase frame
+    // Upper showcase 3D Tree Snapshot
     if (snapshotUrl) {
       await new Promise((resolve) => {
         const img = new Image();
@@ -292,13 +371,11 @@ export class GreetingCardController {
           ctx.roundRect(frameX, frameY, frameW, frameH, 28);
           ctx.clip();
 
-          // Cover-crop 3D viewport into showcase frame
           const scale = Math.max(frameW / img.width, frameH / img.height);
           const dw = img.width * scale;
           const dh = img.height * scale;
           ctx.drawImage(img, frameX + (frameW - dw) / 2, frameY + (frameH - dh) / 2, dw, dh);
 
-          // Soft bottom vignette fade into card copy area
           const fade = ctx.createLinearGradient(0, frameY + frameH - 180, 0, frameY + frameH);
           fade.addColorStop(0, 'rgba(8, 10, 22, 0)');
           fade.addColorStop(1, 'rgba(8, 10, 22, 0.85)');
@@ -306,7 +383,6 @@ export class GreetingCardController {
           ctx.fillRect(frameX, frameY + frameH - 180, frameW, 180);
           ctx.restore();
 
-          // Gold hairline frame around 3D snapshot
           ctx.strokeStyle = theme.cardAccent;
           ctx.globalAlpha = 0.5;
           ctx.lineWidth = 2;
@@ -321,20 +397,46 @@ export class GreetingCardController {
       });
     }
 
-    // Outer double luxury border
+    // If this is a Per-Photo Exclusive Card, place a crisp tilted Polaroid inset on the corner!
+    if (this.activePhoto?.photoDataUrl) {
+      await new Promise((resolve) => {
+        const pImg = new Image();
+        pImg.onload = () => {
+          ctx.save();
+          ctx.translate(W - 210, 675);
+          ctx.rotate(0.06);
+          ctx.shadowColor = 'rgba(0,0,0,0.55)';
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = '#fffdf8';
+          ctx.beginPath();
+          ctx.roundRect(-116, -138, 232, 278, 10);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.drawImage(pImg, -100, -122, 200, 200);
+          ctx.fillStyle = '#2d241c';
+          ctx.font = '600 20px "Noto Serif SC", serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(this.activePhoto.caption.slice(0, 10), 0, 114);
+          ctx.restore();
+          resolve();
+        };
+        pImg.onerror = resolve;
+        pImg.src = this.activePhoto.photoDataUrl;
+      });
+    }
+
     ctx.strokeStyle = theme.cardAccent;
     ctx.globalAlpha = 0.45;
     ctx.lineWidth = 2;
     ctx.strokeRect(32, 32, W - 64, H - 64);
     ctx.globalAlpha = 1;
 
-    // Typography section
     ctx.fillStyle = theme.cardAccent;
     ctx.textAlign = 'center';
     ctx.font = '600 44px "Cinzel", Georgia, serif';
     ctx.fillText('MERRY CHRISTMAS · 2026', W / 2, 940);
 
-    // Decorative divider line
     ctx.strokeStyle = theme.cardAccent;
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 1.5;
@@ -344,33 +446,28 @@ export class GreetingCardController {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Recipient
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff9eb';
     ctx.font = '600 34px "Noto Serif SC", "Songti SC", serif';
     const toVal = this.state.to.trim() || '亲爱的朋友';
     ctx.fillText(`Dear ${toVal}，`, 104, 1044);
 
-    // Blessing message
     ctx.fillStyle = 'rgba(247, 243, 234, 0.9)';
     ctx.font = '400 30px "Noto Serif SC", "Songti SC", serif';
     const msgVal = this.state.message.trim() || BLESSING_PRESETS[0].message;
     const endY = wrapCanvasText(ctx, msgVal, 104, 1108, W - 208, 48);
 
-    // Sender signature
     ctx.textAlign = 'right';
     ctx.fillStyle = theme.cardAccent;
     ctx.font = '600 32px "Noto Serif SC", "Songti SC", serif';
     const fromVal = this.state.from.trim() || '圣诞信使';
     ctx.fillText(`— ${fromVal}`, W - 104, Math.min(1340, endY + 72));
 
-    // Subtle footer watermark
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
     ctx.font = '400 20px "Cinzel", Georgia, serif';
     ctx.fillText('3D INTERACTIVE PARTICLE TREE · WINTER EDITION', W / 2, H - 56);
 
-    // Trigger PNG download
     const link = document.createElement('a');
     link.download = `Merry-Christmas-2026-${Date.now().toString().slice(-4)}.png`;
     link.href = canvas.toDataURL('image/png');

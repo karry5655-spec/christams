@@ -1,9 +1,10 @@
 // Optimized AI Webcam Hand Gesture Controller (MediaPipe Tasks Vision)
-// Key smoothness optimizations:
-// - Lightweight 256x192@20fps webcam capture + 60ms (~16Hz) inference throttle
-//   so MediaPipe never starves Three.js 60fps WebGL rendering
-// - EMA low-pass filtering on hand center eliminates raw landmark jitter
-// - Frame-rate-independent velocity signaling + hand-presence callback
+// Enhancements:
+// 1. Symmetric left/right swipe velocity + gentle edge-zone continuous spin
+//    so rotating left or right 360° feels equally responsive & effortless!
+// 2. Real-time spatial hand cursor (midpoint of thumb & index tip) for exact
+//    "pinch whichever Polaroid card you point at" picking!
+// 3. Snappy pinch edge-trigger (2 frames ≈ 115ms) + lightweight ~17Hz inference
 
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -14,15 +15,16 @@ const HAND_CONNECTIONS = [
   [0, 17]
 ];
 
-const DETECT_INTERVAL_MS = 58; // ~17Hz inference leaves ample GPU headroom for 60fps 3D scene
+const DETECT_INTERVAL_MS = 56; // ~18Hz inference leaves full GPU budget for 60fps 3D scene
 
 export class GestureController {
-  constructor({ videoEl, canvasEl, onGesture, onMove, onHandPresence, onStatus }) {
+  constructor({ videoEl, canvasEl, onGesture, onMove, onCursor, onHandPresence, onStatus }) {
     this.videoEl = videoEl;
     this.canvasEl = canvasEl;
     this.ctx = canvasEl.getContext('2d');
     this.onGesture = onGesture;
     this.onMove = onMove;
+    this.onCursor = onCursor;
     this.onHandPresence = onHandPresence;
     this.onStatus = onStatus;
 
@@ -37,9 +39,15 @@ export class GestureController {
     this.gestureStableCount = 0;
     this.lastTriggerTime = 0;
 
-    // Smoothed hand tracking state
-    this.smoothedPos = null;
-    this.prevSmoothedPos = null;
+    // Dedicated snappy pinch edge detector
+    this.isPinching = false;
+    this.pinchFrames = 0;
+    this.lastPinchTriggerTime = 0;
+
+    // Smoothed palm & aiming cursor coordinates
+    this.smoothedPalm = null;
+    this.prevSmoothedPalm = null;
+    this.smoothedCursor = null;
     this.handPresent = false;
   }
 
@@ -62,9 +70,9 @@ export class GestureController {
       },
       runningMode: 'VIDEO',
       numHands: 1,
-      minHandDetectionConfidence: 0.55,
-      minHandPresenceConfidence: 0.55,
-      minTrackingConfidence: 0.55
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
     });
   }
 
@@ -89,10 +97,13 @@ export class GestureController {
 
       await this._loadModel();
       this.active = true;
-      this.smoothedPos = null;
-      this.prevSmoothedPos = null;
+      this.smoothedPalm = null;
+      this.prevSmoothedPalm = null;
+      this.smoothedCursor = null;
+      this.isPinching = false;
+      this.pinchFrames = 0;
       this.lastDetectMs = 0;
-      this.onStatus?.('AI 手势已就绪 · 轻挥即可旋转');
+      this.onStatus?.('AI 手势已就绪 · 指向卡片捏合');
       this._loop();
       return true;
     } catch (err) {
@@ -122,8 +133,12 @@ export class GestureController {
     if (this.ctx) {
       this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
     }
-    this.smoothedPos = null;
-    this.prevSmoothedPos = null;
+    this.smoothedPalm = null;
+    this.prevSmoothedPalm = null;
+    this.smoothedCursor = null;
+    this.isPinching = false;
+    this.pinchFrames = 0;
+    this.onCursor?.({ visible: false, x: 0.5, y: 0.5, pinching: false });
     if (this.handPresent) {
       this.handPresent = false;
       this.onHandPresence?.(false);
@@ -134,19 +149,21 @@ export class GestureController {
     return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
   }
 
-  _classifyGesture(lm) {
+  _isPinchPose(lm) {
     const wrist = lm[0];
     const palmSize = Math.max(0.08, this._dist(wrist, lm[9]));
+    const pinchRatio = this._dist(lm[4], lm[8]) / palmSize;
+    // Hysteresis prevents flicker near pinch threshold
+    return this.isPinching ? pinchRatio < 0.44 : pinchRatio < 0.34;
+  }
 
+  _classifyMacroGesture(lm) {
+    const wrist = lm[0];
     const indexExt = this._dist(lm[8], wrist) > this._dist(lm[6], wrist) * 1.15;
     const middleExt = this._dist(lm[12], wrist) > this._dist(lm[10], wrist) * 1.15;
     const ringExt = this._dist(lm[16], wrist) > this._dist(lm[14], wrist) * 1.15;
     const pinkyExt = this._dist(lm[20], wrist) > this._dist(lm[18], wrist) * 1.15;
 
-    const pinchDist = this._dist(lm[4], lm[8]) / palmSize;
-    if (pinchDist < 0.34 && (middleExt || ringExt)) {
-      return 'pinch';
-    }
     if (indexExt && middleExt && !ringExt && !pinkyExt) {
       return 'peace';
     }
@@ -159,12 +176,12 @@ export class GestureController {
     return null;
   }
 
-  _drawLandmarks(lm) {
+  _drawLandmarks(lm, isPinching) {
     const w = this.canvasEl.width;
     const h = this.canvasEl.height;
     this.ctx.clearRect(0, 0, w, h);
 
-    this.ctx.strokeStyle = 'rgba(247, 216, 139, 0.85)';
+    this.ctx.strokeStyle = isPinching ? 'rgba(255, 232, 130, 0.95)' : 'rgba(247, 216, 139, 0.8)';
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();
     for (const [a, b] of HAND_CONNECTIONS) {
@@ -177,7 +194,7 @@ export class GestureController {
     for (let i = 0; i < lm.length; i++) {
       const p = lm[i];
       this.ctx.beginPath();
-      this.ctx.arc((1 - p.x) * w, p.y * h, i % 4 === 0 ? 3.2 : 2.0, 0, Math.PI * 2);
+      this.ctx.arc((1 - p.x) * w, p.y * h, i === 4 || i === 8 ? 3.8 : 2.0, 0, Math.PI * 2);
       this.ctx.fill();
     }
   }
@@ -207,54 +224,113 @@ export class GestureController {
         }
 
         const lm = result.landmarks[0];
-        this._drawLandmarks(lm);
+        const pinchNow = this._isPinchPose(lm);
+        this._drawLandmarks(lm, pinchNow);
 
-        // Use average of wrist + middle MCP for ultra-stable palm center
-        const rawX = 1 - (lm[0].x * 0.4 + lm[9].x * 0.6); // mirrored
-        const rawY = lm[0].y * 0.4 + lm[9].y * 0.6;
+        // 1. Aiming cursor from index-thumb midpoint (expanded slightly so full screen corners are easy to reach!)
+        const rawCurX = 1 - (lm[4].x + lm[8].x) * 0.5;
+        const rawCurY = (lm[4].y + lm[8].y) * 0.5;
+        // Map comfortable camera zone [0.12..0.88] -> full screen [0..1]
+        const mappedCurX = Math.max(0, Math.min(1, (rawCurX - 0.12) / 0.76));
+        const mappedCurY = Math.max(0, Math.min(1, (rawCurY - 0.1) / 0.78));
 
-        if (!this.smoothedPos) {
-          this.smoothedPos = { x: rawX, y: rawY };
-          this.prevSmoothedPos = { x: rawX, y: rawY };
+        if (!this.smoothedCursor) {
+          this.smoothedCursor = { x: mappedCurX, y: mappedCurY };
         } else {
-          // Exponential smoothing removes MediaPipe micro-jitter
-          const alpha = 0.36;
-          this.smoothedPos.x += (rawX - this.smoothedPos.x) * alpha;
-          this.smoothedPos.y += (rawY - this.smoothedPos.y) * alpha;
-
-          // Normalize velocity by real elapsed dtSec so speed is smooth & consistent
-          const vx = (this.smoothedPos.x - this.prevSmoothedPos.x) / dtSec;
-          const vy = (this.smoothedPos.y - this.prevSmoothedPos.y) / dtSec;
-
-          this.prevSmoothedPos.x = this.smoothedPos.x;
-          this.prevSmoothedPos.y = this.smoothedPos.y;
-
-          // Soft deadzone suppresses tiny idle tremor while keeping swipes super responsive
-          const cleanVx = Math.abs(vx) > 0.03 ? vx : 0;
-          const cleanVy = Math.abs(vy) > 0.03 ? vy : 0;
-
-          this.onMove?.(
-            Math.max(-3.2, Math.min(3.2, cleanVx * 2.1)),
-            Math.max(-1.6, Math.min(1.6, cleanVy * 1.15))
-          );
+          this.smoothedCursor.x += (mappedCurX - this.smoothedCursor.x) * 0.48;
+          this.smoothedCursor.y += (mappedCurY - this.smoothedCursor.y) * 0.48;
         }
 
-        const gesture = this._classifyGesture(lm);
-        if (gesture && gesture === this.lastGesture) {
-          this.gestureStableCount++;
-          // At ~17Hz detection, 4 consistent frames ≈ 230ms snappy gesture lock
-          if (this.gestureStableCount === 4 && now - this.lastTriggerTime > 950) {
-            this.lastTriggerTime = now;
-            this.onGesture?.(gesture);
+        // Emit live spatial hand cursor (used for hovering & pinching the EXACT Polaroid!)
+        this.onCursor?.({
+          visible: true,
+          x: this.smoothedCursor.x,
+          y: this.smoothedCursor.y,
+          pinching: pinchNow
+        });
+
+        // 2. Pinch edge-trigger: triggers immediately on closing thumb+index onto the hovered card!
+        if (pinchNow) {
+          this.pinchFrames++;
+          if (!this.isPinching && this.pinchFrames >= 2 && now - this.lastPinchTriggerTime > 650) {
+            this.isPinching = true;
+            this.lastPinchTriggerTime = now;
+            this.onGesture?.('pinch', {
+              x: this.smoothedCursor.x,
+              y: this.smoothedCursor.y
+            });
           }
         } else {
-          this.lastGesture = gesture;
+          this.pinchFrames = 0;
+          this.isPinching = false;
+        }
+
+        // 3. Symmetric Left/Right Swipe + Gentle Edge-Zone Continuous Spin
+        const rawPalmX = 1 - (lm[0].x * 0.4 + lm[9].x * 0.6);
+        const rawPalmY = lm[0].y * 0.4 + lm[9].y * 0.6;
+
+        if (!this.smoothedPalm) {
+          this.smoothedPalm = { x: rawPalmX, y: rawPalmY };
+          this.prevSmoothedPalm = { x: rawPalmX, y: rawPalmY };
+        } else {
+          // Snappy EMA (0.54) so left/right flicks register immediately without mushy lag
+          const alpha = 0.54;
+          this.smoothedPalm.x += (rawPalmX - this.smoothedPalm.x) * alpha;
+          this.smoothedPalm.y += (rawPalmY - this.smoothedPalm.y) * alpha;
+
+          const vx = (this.smoothedPalm.x - this.prevSmoothedPalm.x) / dtSec;
+          const vy = (this.smoothedPalm.y - this.prevSmoothedPalm.y) / dtSec;
+          this.prevSmoothedPalm.x = this.smoothedPalm.x;
+          this.prevSmoothedPalm.y = this.smoothedPalm.y;
+
+          // Pause orbit spinning while pinching so card aiming stays rock-steady
+          if (!pinchNow) {
+            const swipeVx = Math.abs(vx) > 0.018 ? vx * 3.8 : 0;
+            const swipeVy = Math.abs(vy) > 0.025 ? vy * 1.45 : 0;
+
+            // Gentle edge-zone continuous spin: holding hand on left edge spins smoothly left;
+            // holding hand on right edge spins smoothly right — never runs out of space!
+            let edgeVx = 0;
+            if (this.smoothedPalm.x < 0.25) {
+              edgeVx = -((0.25 - this.smoothedPalm.x) / 0.25) * 1.55;
+            } else if (this.smoothedPalm.x > 0.75) {
+              edgeVx = ((this.smoothedPalm.x - 0.75) / 0.25) * 1.55;
+            }
+
+            const totalVx = Math.max(-6.8, Math.min(6.8, swipeVx + edgeVx));
+            const totalVy = Math.max(-2.2, Math.min(2.2, swipeVy));
+            this.onMove?.(totalVx, totalVy);
+          }
+        }
+
+        // 4. Macro gestures (fist / palm / peace) when not pinching
+        if (!pinchNow) {
+          const macro = this._classifyMacroGesture(lm);
+          if (macro && macro === this.lastGesture) {
+            this.gestureStableCount++;
+            if (this.gestureStableCount === 4 && now - this.lastTriggerTime > 950) {
+              this.lastTriggerTime = now;
+              this.onGesture?.(macro, {
+                x: this.smoothedCursor.x,
+                y: this.smoothedCursor.y
+              });
+            }
+          } else {
+            this.lastGesture = macro;
+            this.gestureStableCount = 0;
+          }
+        } else {
+          this.lastGesture = null;
           this.gestureStableCount = 0;
         }
       } else {
         this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
-        this.smoothedPos = null;
-        this.prevSmoothedPos = null;
+        this.smoothedPalm = null;
+        this.prevSmoothedPalm = null;
+        this.smoothedCursor = null;
+        this.isPinching = false;
+        this.pinchFrames = 0;
+        this.onCursor?.({ visible: false, x: 0.5, y: 0.5, pinching: false });
         if (this.handPresent) {
           this.handPresent = false;
           this.onHandPresence?.(false);
