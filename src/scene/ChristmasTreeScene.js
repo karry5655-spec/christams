@@ -215,7 +215,17 @@ export class ChristmasTreeScene {
     this.elapsedTime = 0;
     this.audioEnergy = 0;
     this.autoRotate = true;
+    this.gestureActive = false;
+    this.handPresent = false;
     this.gestureVelocity = { x: 0, y: 0 };
+    this.targetGestureVelocity = { x: 0, y: 0 };
+    this.lastGestureMoveTime = 0;
+
+    // Reusable scratch vectors (zero per-frame allocations)
+    this._camDir = new THREE.Vector3();
+    this._originCenter = new THREE.Vector3(0, 1.0, 0);
+    this._orbitOffset = new THREE.Vector3();
+    this._orbitSpherical = new THREE.Spherical();
 
     // Pointer interaction state
     this.raycaster = new THREE.Raycaster();
@@ -252,7 +262,7 @@ export class ChristmasTreeScene {
       antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true
+      preserveDrawingBuffer: false
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
@@ -781,10 +791,33 @@ export class ChristmasTreeScene {
     this.audioEnergy = energy;
   }
 
-  setGestureOrbit(dx, dy) {
-    // dx, dy in [-1, 1] relative steering impulses
-    this.gestureVelocity.x = dx;
-    this.gestureVelocity.y = dy;
+  setGestureActive(active) {
+    this.gestureActive = active;
+    if (!active) {
+      this.handPresent = false;
+      this.targetGestureVelocity.x = 0;
+      this.targetGestureVelocity.y = 0;
+    }
+    const maxPr = active ? 1.35 : 2;
+    const pr = Math.min(window.devicePixelRatio, maxPr);
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+    this.treeUniforms.uPixelRatio.value = pr;
+    this.snowUniforms.uPixelRatio.value = pr;
+  }
+
+  setHandPresent(present) {
+    this.handPresent = present;
+    if (!present) {
+      this.targetGestureVelocity.x = 0;
+      this.targetGestureVelocity.y = 0;
+    }
+  }
+
+  setGestureOrbit(vx, vy) {
+    this.targetGestureVelocity.x = vx;
+    this.targetGestureVelocity.y = vy;
+    this.lastGestureMoveTime = performance.now();
   }
 
   addUserPhoto(imgEl, caption) {
@@ -814,8 +847,10 @@ export class ChristmasTreeScene {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.composer.setSize(w, h);
-      const pr = Math.min(window.devicePixelRatio, 2);
+      const maxPr = this.gestureActive ? 1.35 : 2;
+      const pr = Math.min(window.devicePixelRatio, maxPr);
       this.renderer.setPixelRatio(pr);
+      this.composer.setPixelRatio(pr);
       this.treeUniforms.uPixelRatio.value = pr;
       this.snowUniforms.uPixelRatio.value = pr;
     };
@@ -943,10 +978,9 @@ export class ChristmasTreeScene {
     this.nebulaWeight += (this.targetNebulaWeight - this.nebulaWeight) * morphRate;
     this.ringWeight += (this.targetRingWeight - this.ringWeight) * morphRate;
 
-    // Update pointer plane facing camera at origin for stardust ripple
-    const camDir = new THREE.Vector3();
-    this.camera.getWorldDirection(camDir);
-    this.pointerPlane.setFromNormalAndCoplanarPoint(camDir, new THREE.Vector3(0, 1.0, 0));
+    // Update pointer plane facing camera at origin for stardust ripple (zero allocations)
+    this.camera.getWorldDirection(this._camDir);
+    this.pointerPlane.setFromNormalAndCoplanarPoint(this._camDir, this._originCenter);
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
     this.raycaster.ray.intersectPlane(this.pointerPlane, this.pointerWorld);
     this.pointerActive += (this.pointerTargetActive - this.pointerActive) * Math.min(1, dt * 5);
@@ -988,24 +1022,31 @@ export class ChristmasTreeScene {
     // Polaroid gallery update
     this.polaroidGallery.update(t, dt, this.camera);
 
-    // Apply gesture camera orbit steering if active
-    if (Math.abs(this.gestureVelocity.x) > 0.002 || Math.abs(this.gestureVelocity.y) > 0.002) {
-      const offset = this.camera.position.clone().sub(this.controls.target);
-      const spherical = new THREE.Spherical().setFromVector3(offset);
-      spherical.theta -= this.gestureVelocity.x * dt * 2.4;
-      spherical.phi = THREE.MathUtils.clamp(
-        spherical.phi + this.gestureVelocity.y * dt * 1.2,
+    // Silky frame-rate-independent gesture camera orbit steering with inertia
+    const staleGesture = performance.now() - this.lastGestureMoveTime > 160;
+    const tx = staleGesture ? 0 : this.targetGestureVelocity.x;
+    const ty = staleGesture ? 0 : this.targetGestureVelocity.y;
+
+    const smoothK = 1 - Math.exp(-dt * (staleGesture ? 4.8 : 11.5));
+    this.gestureVelocity.x += (tx - this.gestureVelocity.x) * smoothK;
+    this.gestureVelocity.y += (ty - this.gestureVelocity.y) * smoothK;
+
+    if (Math.abs(this.gestureVelocity.x) > 0.001 || Math.abs(this.gestureVelocity.y) > 0.001) {
+      this._orbitOffset.copy(this.camera.position).sub(this.controls.target);
+      this._orbitSpherical.setFromVector3(this._orbitOffset);
+      this._orbitSpherical.theta -= this.gestureVelocity.x * dt * 1.45;
+      this._orbitSpherical.phi = THREE.MathUtils.clamp(
+        this._orbitSpherical.phi + this.gestureVelocity.y * dt * 0.85,
         Math.PI * 0.22,
         Math.PI * 0.55
       );
-      offset.setFromSpherical(spherical);
-      this.camera.position.copy(this.controls.target).add(offset);
-      this.gestureVelocity.x *= 0.9;
-      this.gestureVelocity.y *= 0.9;
+      this._orbitOffset.setFromSpherical(this._orbitSpherical);
+      this.camera.position.copy(this.controls.target).add(this._orbitOffset);
     }
 
-    // Pause auto-rotate when a Polaroid is focused so the photo stays framed calmly
-    this.controls.autoRotate = this.autoRotate && this.polaroidGallery.focusedIndex < 0;
+    // Pause auto-rotate when a Polaroid is focused OR while user's hand is actively steering
+    this.controls.autoRotate =
+      this.autoRotate && this.polaroidGallery.focusedIndex < 0 && !this.handPresent;
     this.controls.update();
 
     this.composer.render();

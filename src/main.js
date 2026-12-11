@@ -47,9 +47,26 @@ btnUnfocusPhoto.addEventListener('click', () => {
   updatePhotoPill(null);
 });
 
-// 2. Initialize Music Box & Audio-Reactive Pulse Loop
+// 2. Initialize Music Box (Built-in + Local Audio Import + Video Audio Extraction)
 const musicBox = new MusicBox();
 const btnMusic = document.getElementById('btn-music');
+const musicSplitPill = btnMusic.closest('.music-split-pill');
+const btnMusicMenu = document.getElementById('btn-music-menu');
+const musicPanel = document.getElementById('music-panel');
+const btnCloseMusicPanel = document.getElementById('btn-close-music-panel');
+const musicTrackNameEl = document.getElementById('music-track-name');
+const musicVolumeEl = document.getElementById('music-volume');
+const musicAudioInput = document.getElementById('music-audio-input');
+const musicVideoInput = document.getElementById('music-video-input');
+const btnExportWav = document.getElementById('btn-export-wav');
+const btnBuiltinMusic = document.getElementById('btn-builtin-music');
+
+function syncMusicUI() {
+  musicSplitPill.classList.toggle('active', musicBox.isPlaying);
+  musicTrackNameEl.textContent = musicBox.trackName;
+  btnBuiltinMusic.classList.toggle('hidden', musicBox.mode === 'synth');
+  btnExportWav.classList.toggle('hidden', !(musicBox.mode === 'custom' && musicBox.isVideoSource));
+}
 
 function syncAudioLoop() {
   treeScene.setAudioEnergy(musicBox.getEnergy());
@@ -59,8 +76,69 @@ syncAudioLoop();
 
 btnMusic.addEventListener('click', async () => {
   const playing = await musicBox.toggle();
-  btnMusic.classList.toggle('active', playing);
-  showToast(playing ? '♫ 圣诞音乐盒已开启 · 星光随旋律律动' : '音乐盒已暂停');
+  syncMusicUI();
+  showToast(playing ? `♫ 正在播放：${musicBox.trackName}` : '音乐盒已暂停');
+});
+
+btnMusicMenu.addEventListener('click', (e) => {
+  e.stopPropagation();
+  musicPanel.classList.toggle('hidden');
+});
+
+btnCloseMusicPanel.addEventListener('click', () => {
+  musicPanel.classList.add('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!musicPanel.classList.contains('hidden') && !e.target.closest('.music-control-wrap')) {
+    musicPanel.classList.add('hidden');
+  }
+});
+
+musicVolumeEl.addEventListener('input', (e) => {
+  musicBox.setVolume(e.target.value);
+});
+
+async function handleMediaImport(file) {
+  if (!file) return;
+  try {
+    showToast('正在解析音轨，请稍候...');
+    const info = await musicBox.loadFile(file);
+    syncMusicUI();
+    showToast(
+      info.isVideoSource
+        ? `🎬 已从视频提取音频并开始律动播放：${file.name}`
+        : `🎵 已导入音乐并开始播放：${file.name}`
+    );
+  } catch (err) {
+    showToast(err?.message || '音频加载失败，请尝试 MP3 / WAV / MP4 格式', 4000);
+  }
+}
+
+musicAudioInput.addEventListener('change', (e) => {
+  handleMediaImport(e.target.files?.[0]);
+  e.target.value = '';
+});
+
+musicVideoInput.addEventListener('change', (e) => {
+  handleMediaImport(e.target.files?.[0]);
+  e.target.value = '';
+});
+
+btnExportWav.addEventListener('click', async () => {
+  try {
+    showToast('正在将视频音轨导出为 WAV 文件...');
+    const savedName = await musicBox.exportExtractedWav();
+    showToast(`⬇️ 已导出提取音频：${savedName}`);
+  } catch (err) {
+    showToast(`音频导出失败：${err?.message || '当前视频编码暂不支持离线转 WAV'}`, 4200);
+  }
+});
+
+btnBuiltinMusic.addEventListener('click', async () => {
+  await musicBox.switchToBuiltIn();
+  syncMusicUI();
+  showToast('🔔 已切回内置圣诞八音盒');
 });
 
 // 3. Initialize Interactive Luxury Greeting Card
@@ -163,10 +241,14 @@ const gestureController = new GestureController({
       showToast(text, 4200);
       gesturePip.classList.add('hidden');
       btnGesture.classList.remove('active');
+      treeScene.setGestureActive(false);
     }
   },
-  onMove: (dx, dy) => {
-    treeScene.setGestureOrbit(dx, dy);
+  onHandPresence: (present) => {
+    treeScene.setHandPresent(present);
+  },
+  onMove: (vx, vy) => {
+    treeScene.setGestureOrbit(vx, vy);
   },
   onGesture: (gesture) => {
     if (gesture === 'fist') {
@@ -193,6 +275,7 @@ const gestureController = new GestureController({
 async function toggleGestureMode() {
   if (gestureController.active) {
     gestureController.stop();
+    treeScene.setGestureActive(false);
     gesturePip.classList.add('hidden');
     btnGesture.classList.remove('active');
     showToast('AI 手势控制已关闭');
@@ -200,7 +283,10 @@ async function toggleGestureMode() {
     gesturePip.classList.remove('hidden');
     btnGesture.classList.add('active');
     const ok = await gestureController.start();
-    if (!ok) {
+    if (ok) {
+      treeScene.setGestureActive(true);
+    } else {
+      treeScene.setGestureActive(false);
       gesturePip.classList.add('hidden');
       btnGesture.classList.remove('active');
     }

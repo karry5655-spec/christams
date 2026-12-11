@@ -23,15 +23,49 @@
       <div class="brand">
         <div class="brand-badge">2026 WINTER EDITION</div>
         <h1 class="brand-title">MERRY CHRISTMAS</h1>
-        <p class="brand-sub">拖拽旋转 · 点击拍立得看回忆 · 点击树下礼盒拆贺卡</p>
       </div>
 
       <div class="top-controls">
         <div class="theme-switcher" id="theme-switcher" title="切换配色主题"></div>
-        <button id="btn-music" class="icon-pill" type="button" title="圣诞音乐盒 (快捷键 M)">
-          <span class="pill-icon" id="music-icon">♫</span>
-          <span class="pill-label">音乐盒</span>
-        </button>
+        <div class="music-control-wrap">
+          <div class="music-split-pill">
+            <button id="btn-music" class="music-main-btn" type="button" title="播放/暂停音乐盒 (快捷键 M)">
+              <span class="pill-icon" id="music-icon">♫</span>
+              <span class="pill-label" id="music-btn-label">音乐盒</span>
+            </button>
+            <button id="btn-music-menu" class="music-menu-btn" type="button" title="导入本地音乐或提取视频音频" aria-label="打开音乐盒设置">
+              ▾
+            </button>
+          </div>
+
+          <div id="music-panel" class="music-panel hidden" role="dialog" aria-label="音乐盒面板">
+            <div class="music-panel-head">
+              <span class="music-panel-title">♫ 圣诞音乐盒</span>
+              <button id="btn-close-music-panel" type="button" aria-label="关闭音乐面板">✕</button>
+            </div>
+            <div id="music-track-name" class="music-track-name">内置 · 圣诞八音盒</div>
+            <div class="music-volume-row">
+              <span>音量</span>
+              <input id="music-volume" type="range" min="0" max="1" step="0.02" value="0.7" />
+            </div>
+            <div class="music-panel-actions">
+              <label class="music-opt-btn" for="music-audio-input">
+                <span>🎵</span> 导入本地音乐
+                <input id="music-audio-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
+              </label>
+              <label class="music-opt-btn" for="music-video-input">
+                <span>🎬</span> 提取视频音频
+                <input id="music-video-input" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v" hidden />
+              </label>
+              <button id="btn-export-wav" class="music-opt-btn music-opt-gold hidden" type="button">
+                <span>⬇️</span> 导出提取的音频 (.wav)
+              </button>
+              <button id="btn-builtin-music" class="music-opt-btn hidden" type="button">
+                <span>🔔</span> 切回内置八音盒
+              </button>
+            </div>
+          </div>
+        </div>
         <button id="btn-cinema" class="icon-pill" type="button" title="纯净录屏模式 (快捷键 H)">
           <span class="pill-icon">✦</span>
           <span class="pill-label">纯净</span>
